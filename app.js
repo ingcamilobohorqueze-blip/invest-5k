@@ -11,6 +11,8 @@
       subtitle: 'Colchón en dólares • Hasta 6% E.A.',
       currency: 'USD',
       url: 'https://www.global66.com/co/',
+      androidHost: 'www.global66.com',
+      androidPackage: 'com.global66.cards',
       fields: [{ key: 'global66Usd', label: 'Saldo USD' }]
     },
     {
@@ -19,6 +21,8 @@
       subtitle: 'Escudo emergencias • 9.35% E.A. en COP',
       currency: 'COP',
       url: 'https://nu.com.co/',
+      androidHost: 'nu.com.co',
+      androidPackage: 'com.nu.production',
       fields: [{ key: 'nuCop', label: 'Saldo en Pesos (COP)' }]
     },
     {
@@ -27,6 +31,8 @@
       subtitle: 'Alcancía DCA semanal + reserva estable',
       currency: 'USD',
       url: 'https://www.binance.com/es-LA',
+      androidHost: 'www.binance.com',
+      androidPackage: 'com.binance.dev',
       fields: [
         { key: 'binanceBtcUsd', label: 'BTC (valor en USD)' },
         { key: 'binanceUsdc', label: 'USDC / USDT (USD)' }
@@ -38,6 +44,8 @@
       subtitle: 'Caja aislada de Trade • Retiro 75% ganancias',
       currency: 'USD',
       url: 'https://pocketoption.com/',
+      androidHost: 'pocketoption.com',
+      androidPackage: 'com.pocketoption.broker',
       fields: [{ key: 'pocketUsd', label: 'Saldo USD' }]
     },
     {
@@ -46,9 +54,40 @@
       subtitle: 'Alcancía quieta (no mover por comisiones)',
       currency: 'USD',
       url: 'https://crypto.com/app',
+      androidHost: 'crypto.com',
+      androidPackage: 'co.mona.android',
       fields: [{ key: 'cryptoComUsd', label: 'Saldo USD' }]
     }
   ];
+
+  const IS_ANDROID = /Android/i.test(navigator.userAgent);
+
+  function getAppLinkAttrs(walletId) {
+    const w = WALLET_META.find((item) => item.id === walletId);
+    if (!w) return { href: '#', targetAttr: '' };
+    if (IS_ANDROID && w.androidPackage) {
+      const fallback = encodeURIComponent(w.url);
+      const intentUrl = `intent://${w.androidHost}/#Intent;scheme=https;package=${w.androidPackage};S.browser_fallback_url=${fallback};end`;
+      return { href: intentUrl, targetAttr: '' };
+    }
+    return { href: w.url, targetAttr: 'target="_blank" rel="noopener"' };
+  }
+
+  function parseLocaleNumber(raw, isIntegerCurrency = false) {
+    if (typeof raw === 'number') return Number.isFinite(raw) ? raw : 0;
+    const str = String(raw || '').trim().replace(/\s+/g, '');
+    if (!str) return 0;
+    if (isIntegerCurrency) {
+      // Para COP: "50.000" o "50,000" -> 50000
+      const digitsOnly = str.replace(/[.,](?=\d{3}(\D|$))/g, '').replace(',', '.');
+      const n = Number(digitsOnly);
+      return Number.isFinite(n) ? n : 0;
+    }
+    // Para USD: acepta tanto "8,6" como "8.6"
+    const normalized = str.replace(',', '.');
+    const n = Number(normalized);
+    return Number.isFinite(n) ? n : 0;
+  }
 
   function getWeekKey(date = new Date()) {
     const d = new Date(Date.UTC(date.getFullYear(), date.getMonth(), date.getDate()));
@@ -233,19 +272,19 @@
         key: 'global66',
         title: 'Global66 — $5 USD',
         desc: 'Meter COP y convertir a USD (6% E.A.)',
-        url: 'https://www.global66.com/co/'
+        walletId: 'global66'
       },
       {
         key: 'binance',
         title: 'Binance — $5 USD',
         desc: 'Compra semanal BTC / USDC según rebalanceo',
-        url: 'https://www.binance.com/es-LA'
+        walletId: 'binance'
       },
       {
         key: 'nu',
         title: 'Nu Cajitas — $5 USD (en COP)',
         desc: `~$${Math.round(5 * state.trm).toLocaleString('es-CO')} COP al escudo 9.35% E.A.`,
-        url: 'https://nu.com.co/'
+        walletId: 'nu'
       },
       {
         key: 'pocket',
@@ -253,9 +292,7 @@
         desc: overflowOn
           ? 'Pocket ya tiene saldo/ganancia: redirige estos $5 a tu cajita elegida'
           : 'Solo si necesitas fondear tu caja aislada de Trade',
-        url: overflowOn
-          ? WALLET_META.find((w) => w.id === state.weekly.overflowTarget).url
-          : 'https://pocketoption.com/'
+        walletId: overflowOn ? state.weekly.overflowTarget : 'pocket'
       }
     ];
 
@@ -265,6 +302,7 @@
     items.forEach((item) => {
       const checked = Boolean(state.weekly.checks[item.key]);
       if (checked) doneCount++;
+      const link = getAppLinkAttrs(item.walletId);
 
       const card = document.createElement('div');
       card.className = `check-card${checked ? ' done' : ''}`;
@@ -276,7 +314,7 @@
             <div class="muted tiny">${item.desc}</div>
           </div>
         </label>
-        <a class="mini-link" href="${item.url}" target="_blank" rel="noopener">Ir</a>
+        <a class="mini-link" href="${link.href}" ${link.targetAttr}>Abrir</a>
       `;
       container.appendChild(card);
     });
@@ -500,7 +538,7 @@
       state.tradeSettings.maxOps = Math.max(1, Number(document.getElementById('ruleMaxOps').value) || 8);
       state.tradeSettings.stopWin = Math.max(1, Number(document.getElementById('ruleStopWin').value) || 5);
       state.tradeSettings.stopLoss = Math.max(1, Number(document.getElementById('ruleStopLoss').value) || 2);
-      state.tradeSettings.stake = Math.max(0.5, Number(document.getElementById('tradeStake').value) || 1);
+      state.tradeSettings.stake = Math.max(0.5, parseLocaleNumber(document.getElementById('tradeStake').value) || 1);
       state.tradeSettings.payout = Math.max(50, Math.min(98, Number(document.getElementById('tradePayout').value) || 85));
       saveState();
       renderTradeStats();
@@ -658,7 +696,7 @@
   }
 
   document.getElementById('btnCalcSkim').addEventListener('click', () => {
-    const val = Number(document.getElementById('weeklyProfitInput').value) || 0;
+    const val = parseLocaleNumber(document.getElementById('weeklyProfitInput').value);
     const box = document.getElementById('skimResultBox');
     if (val <= 0) {
       box.classList.add('hidden');
@@ -688,10 +726,11 @@
       const fieldsHtml = w.fields.map((f) => `
         <div>
           <label class="tiny muted" for="inp-${f.key}">${f.label}</label>
-          <input id="inp-${f.key}" data-balance-key="${f.key}" type="number" min="0" step="${w.currency === 'COP' ? '1000' : '0.01'}" class="input-field" value="${state.balances[f.key]}" />
+          <input id="inp-${f.key}" data-balance-key="${f.key}" data-currency="${w.currency}" type="text" inputmode="${w.currency === 'COP' ? 'numeric' : 'decimal'}" class="input-field" value="${state.balances[f.key]}" placeholder="${w.currency === 'COP' ? 'Ej: 50000' : 'Ej: 8.6 o 8,6'}" />
         </div>
       `).join('');
 
+      const link = getAppLinkAttrs(w.id);
       const card = document.createElement('div');
       card.className = 'wallet-card';
       card.innerHTML = `
@@ -702,7 +741,7 @@
           </div>
           <div class="row-gap">
             <span class="wallet-usd-badge">${formatUsd(usdEquiv)}</span>
-            <a class="mini-link" href="${w.url}" target="_blank" rel="noopener">Abrir App</a>
+            <a class="mini-link" href="${link.href}" ${link.targetAttr}>Abrir App</a>
           </div>
         </div>
         <div class="${w.fields.length > 1 ? 'grid-2' : ''}">
@@ -723,7 +762,8 @@
   document.getElementById('btnSaveBalances').addEventListener('click', () => {
     document.querySelectorAll('[data-balance-key]').forEach((inp) => {
       const k = inp.dataset.balanceKey;
-      state.balances[k] = Math.max(0, Number(inp.value) || 0);
+      const isCop = inp.dataset.currency === 'COP';
+      state.balances[k] = Math.max(0, parseLocaleNumber(inp.value, isCop));
     });
     const total = Number(getTotalUsd().toFixed(2));
     const today = todayIso();
@@ -982,8 +1022,24 @@
     });
   }
 
+  function applyStaticAppLinks() {
+    const binanceLink = document.getElementById('linkBinanceGuide');
+    const pocketLink = document.getElementById('linkPocketHeader');
+    if (binanceLink) {
+      const b = getAppLinkAttrs('binance');
+      binanceLink.href = b.href;
+      if (IS_ANDROID) binanceLink.removeAttribute('target');
+    }
+    if (pocketLink) {
+      const p = getAppLinkAttrs('pocket');
+      pocketLink.href = p.href;
+      if (IS_ANDROID) pocketLink.removeAttribute('target');
+    }
+  }
+
   // ---- Init ----
   function initRender() {
+    applyStaticAppLinks();
     renderHero();
     renderWeeklyChecks();
     renderGlobal66Monthly();
