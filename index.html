@@ -1,0 +1,400 @@
+<!DOCTYPE html>
+<html lang="es-CO">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+  <meta name="theme-color" content="#090d16" />
+  <meta name="mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
+  <title>Invest 5K — Plan Híbrido</title>
+  <link rel="manifest" href="./manifest.json" />
+  <link rel="icon" type="image/svg+xml" href="./icon.svg" />
+  <link rel="apple-touch-icon" href="./icon-192.png" />
+  <link rel="stylesheet" href="./styles.css" />
+</head>
+<body>
+  <div class="app-shell">
+    <!-- Top Bar -->
+    <header class="top-bar">
+      <div>
+        <span class="eyebrow">PLAN HÍBRIDO • META $5,000 USD</span>
+        <h1 class="brand-title">Invest 5K</h1>
+      </div>
+      <div class="top-actions">
+        <button id="btnInstallPwa" class="chip-btn hidden" type="button">Instalar</button>
+        <div class="total-pill" id="headerTotal">$30.00</div>
+      </div>
+    </header>
+
+    <!-- Main Views -->
+    <main class="main-content">
+      <!-- TAB 1: HOY (Rutina, Alertas y 4x$5) -->
+      <section id="tab-hoy" class="tab-view active" aria-label="Rutina diaria y semanal">
+        <div class="card hero-card">
+          <div class="row-between">
+            <div>
+              <p class="muted small">Avance hacia la meta</p>
+              <div class="big-number" id="heroTotalUsd">$30.00</div>
+              <p class="muted small" id="heroMetaSub">0.6% de $5,000 USD • Faltan $4,970.00</p>
+            </div>
+            <div class="ring-badge" id="heroPctBadge">0.6%</div>
+          </div>
+          <div class="progress-track">
+            <div class="progress-fill" id="heroProgressBar" style="width: 1%"></div>
+          </div>
+        </div>
+
+        <!-- 4 Inversiones Semanales de $5 USD -->
+        <div class="card">
+          <div class="row-between mb-12">
+            <div>
+              <h2>4 Aportes Semanales ($5 USD c/u)</h2>
+              <p class="muted small" id="weekLabel">Semana actual • $20 USD planificados</p>
+            </div>
+            <span class="badge badge-emerald" id="weeklyDoneCount">0 / 4</span>
+          </div>
+
+          <div class="checklist" id="weeklyChecksList">
+            <!-- Generado dinámicamente por app.js -->
+          </div>
+
+          <div class="overflow-box" id="pocketOverflowBox">
+            <div class="row-between">
+              <span class="tag-amber">Regla de Desborde Pocket Option</span>
+              <label class="switch">
+                <input type="checkbox" id="togglePocketOverflow" />
+                <span class="slider"></span>
+              </label>
+            </div>
+            <p class="muted small mt-6">
+              Si ya tienes saldo o ganaste en Pocket Option esta semana, activa esto para redirigir esos <strong>$5 USD</strong> a otra cajita:
+            </p>
+            <div class="row-gap mt-8 hidden" id="overflowTargetRow">
+              <select id="overflowTargetSelect" class="input-field">
+                <option value="global66">Global66 (USD 6% E.A.)</option>
+                <option value="binance">Binance (BTC / USDC)</option>
+                <option value="nu">Nu Cajitas (COP 9.35% E.A.)</option>
+              </select>
+            </div>
+          </div>
+        </div>
+
+        <!-- Alertas Clave: Global66 y Binance -->
+        <div class="card">
+          <h2 class="mb-12">Alertas de Plataforma</h2>
+
+          <!-- Global66 Monthly Check -->
+          <div class="alert-tile" id="global66AlertTile">
+            <div class="row-between">
+              <div>
+                <div class="tile-title">Global66 — Movimiento Mensual</div>
+                <p class="muted small">Convierte COP → USD al menos 1 vez al mes para evitar cuota de manejo (~$8,403 + IVA).</p>
+              </div>
+              <button type="button" class="status-btn" id="btnGlobal66Monthly">Pendiente</button>
+            </div>
+          </div>
+
+          <!-- Binance Rebalance Assistant -->
+          <div class="alert-tile mt-10">
+            <div class="row-between mb-8">
+              <div>
+                <div class="tile-title">Binance — Guía Semanal y Rebalanceo</div>
+                <p class="muted small">Fondea USDT 1 vez/mes por P2P y divide según tus porcentajes objetivo.</p>
+              </div>
+              <a class="mini-link" href="https://www.binance.com/es-LA" target="_blank" rel="noopener">Abrir</a>
+            </div>
+            <div class="rebalance-grid">
+              <div>
+                <label class="small muted" for="binanceTargetBtc">% Objetivo BTC</label>
+                <input id="binanceTargetBtc" type="number" min="0" max="100" step="5" class="input-field" value="70" />
+              </div>
+              <div>
+                <label class="small muted" for="binanceTargetUsdc">% Objetivo USDC</label>
+                <input id="binanceTargetUsdc" type="number" min="0" max="100" step="5" class="input-field" value="30" readonly />
+              </div>
+            </div>
+            <div class="advice-box mt-8" id="binanceAdviceBox">
+              Calculando sugerencia de rebalanceo...
+            </div>
+          </div>
+        </div>
+
+        <!-- Calendario / Notificaciones Android -->
+        <div class="card">
+          <div class="row-between mb-8">
+            <div>
+              <h2>Alertas en tu Galaxy S22 Ultra</h2>
+              <p class="muted small">Sincroniza alarmas recurrentes en Samsung/Google Calendar (suenan incluso con la app cerrada).</p>
+            </div>
+          </div>
+          <div class="grid-2 mt-8">
+            <button type="button" class="btn btn-primary" id="btnExportIcs">Descargar Alertas (.ics)</button>
+            <button type="button" class="btn btn-secondary" id="btnEnableNotif">Probar Aviso Local</button>
+          </div>
+          <p class="muted tiny mt-8" id="calendarHint">
+            Incluye: Ahorro Global66, compra semanal Binance, revisión Nu y sesión Pocket Option (4:00 AM o 5:00 PM).
+          </p>
+        </div>
+      </section>
+
+      <!-- TAB 2: TRADE (Pocket Option — Disciplina 25 min) -->
+      <section id="tab-trade" class="tab-view" aria-label="Sesión controlada Pocket Option">
+        <div class="card">
+          <div class="row-between mb-10">
+            <div>
+              <h2>Sesión Pocket Option</h2>
+              <p class="muted small">Bloque enfocado de 25 min • Cero impulso de recuperar</p>
+            </div>
+            <a class="mini-link" href="https://pocketoption.com/" target="_blank" rel="noopener">Abrir Pocket</a>
+          </div>
+
+          <!-- Selector de Horario Fijo -->
+          <div class="schedule-pills mb-12">
+            <button type="button" class="pill-choice active" data-slot="04:00">4:00 AM</button>
+            <button type="button" class="pill-choice" data-slot="17:00">5:00 PM</button>
+          </div>
+
+          <!-- Pre-market Checklist -->
+          <div class="premarket-box mb-12">
+            <div class="tile-title mb-6">Checklist Pre-Mercado (Obligatorio)</div>
+            <label class="check-row small">
+              <input type="checkbox" class="pre-check" />
+              <span>Estoy descansado y sin pendientes urgentes de Videm / Levanna</span>
+            </label>
+            <label class="check-row small">
+              <input type="checkbox" class="pre-check" />
+              <span>Revisé tendencia, soportes/resistencias y noticias de alto impacto</span>
+            </label>
+            <label class="check-row small">
+              <input type="checkbox" class="pre-check" />
+              <span>Acepto cerrar al cumplir Stop Win, Stop Loss o los 25 minutos</span>
+            </label>
+          </div>
+
+          <!-- Timer & Session Controls -->
+          <div class="timer-panel" id="timerPanel">
+            <div class="timer-display" id="timerDisplay">25:00</div>
+            <div class="muted small" id="sessionStatusText">Completa el checklist para iniciar sesión</div>
+            <div class="row-gap mt-10">
+              <button type="button" class="btn btn-primary" id="btnStartSession">Iniciar 25 min</button>
+              <button type="button" class="btn btn-secondary" id="btnResetSession">Reiniciar</button>
+            </div>
+          </div>
+
+          <!-- Live Trade Counters -->
+          <div class="session-lock-banner hidden" id="sessionLockBanner">
+            <strong id="lockReasonTitle">SESIÓN CERRADA</strong>
+            <p class="small" id="lockReasonDesc">Cierra Pocket Option ahora. Proteger el capital también es ganar.</p>
+          </div>
+
+          <div class="trade-stats-grid mt-12">
+            <div class="stat-mini">
+              <span class="muted tiny">Operaciones</span>
+              <strong id="statOps">0 / 8</strong>
+            </div>
+            <div class="stat-mini">
+              <span class="muted tiny">Ganadas / Perdidas</span>
+              <strong id="statWL">0W / 0L</strong>
+            </div>
+            <div class="stat-mini">
+              <span class="muted tiny">Winrate</span>
+              <strong id="statWr">0%</strong>
+            </div>
+            <div class="stat-mini">
+              <span class="muted tiny">Resultado Est.</span>
+              <strong id="statPnl">$0.00</strong>
+            </div>
+          </div>
+
+          <div class="grid-2 mt-10">
+            <div>
+              <label class="tiny muted" for="tradeStake">Importe por trade (USD)</label>
+              <input id="tradeStake" type="number" min="1" step="0.5" class="input-field" value="1" />
+            </div>
+            <div>
+              <label class="tiny muted" for="tradePayout">Payout promedio (%)</label>
+              <input id="tradePayout" type="number" min="50" max="98" step="1" class="input-field" value="85" />
+            </div>
+          </div>
+
+          <div class="grid-2 mt-10">
+            <button type="button" class="btn btn-win" id="btnLogWin" disabled>+ Ganada</button>
+            <button type="button" class="btn btn-loss" id="btnLogLoss" disabled>+ Perdida</button>
+          </div>
+
+          <button type="button" class="btn btn-secondary full-width mt-10" id="btnSaveSession" disabled>
+            Guardar Sesión en Bitácora
+          </button>
+        </div>
+
+        <!-- Reglas configurables & Drenaje -->
+        <div class="card">
+          <h2 class="mb-10">Límites de Disciplina (Método 1M)</h2>
+          <div class="grid-3">
+            <div>
+              <label class="tiny muted" for="ruleMaxOps">Máx. Ops</label>
+              <input id="ruleMaxOps" type="number" min="1" max="20" class="input-field" value="8" />
+            </div>
+            <div>
+              <label class="tiny muted" for="ruleStopWin">Stop Win (W)</label>
+              <input id="ruleStopWin" type="number" min="1" max="15" class="input-field" value="5" />
+            </div>
+            <div>
+              <label class="tiny muted" for="ruleStopLoss">Stop Loss (L seg.)</label>
+              <input id="ruleStopLoss" type="number" min="1" max="5" class="input-field" value="2" />
+            </div>
+          </div>
+          <div class="advice-box mt-10">
+            <strong>Capítulo 2 pendiente:</strong> Aquí integraremos tus reglas exactas de entrada para el método de 1 minuto (indicadores, filtros y gatillos).
+          </div>
+        </div>
+
+        <!-- Drenaje Semanal -->
+        <div class="card">
+          <h2 class="mb-8">Drenaje Semanal de Ganancias (75%)</h2>
+          <p class="muted small mb-8">Si cerraste en positivo esta semana en Pocket Option, saca el 75% hacia tus cajitas seguras.</p>
+          <div class="row-gap">
+            <input id="weeklyProfitInput" type="number" min="0" step="1" class="input-field" placeholder="Ganancia neta semanal USD" />
+            <button type="button" class="btn btn-primary" id="btnCalcSkim">Calcular</button>
+          </div>
+          <div class="advice-box mt-8 hidden" id="skimResultBox"></div>
+        </div>
+
+        <!-- Historial de Sesiones -->
+        <div class="card">
+          <div class="row-between mb-8">
+            <h2>Últimas Sesiones</h2>
+            <span class="muted small" id="sessionsCountLabel">0 registradas</span>
+          </div>
+          <div id="sessionsHistoryList" class="history-list">
+            <p class="muted small">Aún no hay sesiones guardadas.</p>
+          </div>
+        </div>
+      </section>
+
+      <!-- TAB 3: BILLETERAS (Saldos + Atajos Directos) -->
+      <section id="tab-billeteras" class="tab-view" aria-label="Saldos y accesos directos">
+        <div class="card">
+          <div class="row-between mb-8">
+            <div>
+              <h2>Tasa TRM (COP → USD)</h2>
+              <p class="muted small">Convierte tu saldo de Nu Cajitas automáticamente a USD.</p>
+            </div>
+            <input id="trmInput" type="number" min="2000" max="8000" step="10" class="input-field trm-field" value="4200" />
+          </div>
+        </div>
+
+        <div id="walletsContainer" class="wallets-stack">
+          <!-- Renderizado por app.js -->
+        </div>
+
+        <div class="card">
+          <button type="button" class="btn btn-primary full-width" id="btnSaveBalances">
+            Guardar Saldos y Registrar Punto en Gráfica
+          </button>
+          <p class="muted tiny mt-8 text-center">
+            Los enlaces abren directamente tus apps/sitios oficiales. Nunca guardamos contraseñas aquí.
+          </p>
+        </div>
+      </section>
+
+      <!-- TAB 4: PROGRESO (Gráfica $5,000 + Proyección + Respaldo) -->
+      <section id="tab-progreso" class="tab-view" aria-label="Progreso y proyección hacia 5000 USD">
+        <div class="card">
+          <div class="row-between mb-8">
+            <div>
+              <h2>Meta $5,000 USD</h2>
+              <p class="muted small">Progreso real vs. proyección al ritmo actual</p>
+            </div>
+            <span class="badge badge-blue" id="etaBadge">Calculando...</span>
+          </div>
+
+          <div class="chart-wrap">
+            <canvas id="goalChart"></canvas>
+          </div>
+
+          <div class="chart-legend mt-10">
+            <span><i class="dot dot-goal"></i> Meta ($5,000)</span>
+            <span><i class="dot dot-real"></i> Progreso Real</span>
+            <span><i class="dot dot-proj"></i> Proyección Ritmo Actual</span>
+          </div>
+
+          <div class="trade-stats-grid mt-12">
+            <div class="stat-mini">
+              <span class="muted tiny">Ritmo mensual real</span>
+              <strong id="metricMonthlyPace">$86.60</strong>
+            </div>
+            <div class="stat-mini">
+              <span class="muted tiny">Fecha estimada $5K</span>
+              <strong id="metricEtaDate">--</strong>
+            </div>
+            <div class="stat-mini">
+              <span class="muted tiny">Meses restantes</span>
+              <strong id="metricMonthsLeft">--</strong>
+            </div>
+            <div class="stat-mini">
+              <span class="muted tiny">Rendimiento anual est.</span>
+              <strong id="metricYieldLabel">10%</strong>
+            </div>
+          </div>
+
+          <div class="grid-2 mt-10">
+            <div>
+              <label class="tiny muted" for="projAnnualYield">Rendimiento anual est. (%)</label>
+              <input id="projAnnualYield" type="number" min="0" max="40" step="1" class="input-field" value="10" />
+            </div>
+            <div>
+              <label class="tiny muted" for="projExtraMonthly">Extra mensual (Pocket/Ventas USD)</label>
+              <input id="projExtraMonthly" type="number" min="0" step="5" class="input-field" value="60" />
+            </div>
+          </div>
+        </div>
+
+        <!-- Distribución Actual por Plataforma -->
+        <div class="card">
+          <h2 class="mb-10">Distribución Actual</h2>
+          <div id="allocationBars" class="allocation-list"></div>
+        </div>
+
+        <!-- Respaldo JSON -->
+        <div class="card">
+          <h2 class="mb-8">Respaldo de Datos</h2>
+          <p class="muted small mb-10">Guarda una copia de tus saldos, bitácora e historial en tu Galaxy S22 Ultra.</p>
+          <div class="grid-2">
+            <button type="button" class="btn btn-secondary" id="btnExportJson">Exportar JSON</button>
+            <label class="btn btn-secondary text-center file-btn">
+              Importar JSON
+              <input type="file" id="inputImportJson" accept="application/json" hidden />
+            </label>
+          </div>
+        </div>
+      </section>
+    </main>
+
+    <!-- Bottom Navigation -->
+    <nav class="bottom-nav" aria-label="Navegación principal">
+      <button type="button" class="nav-btn active" data-tab="hoy">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M9 11l3 3L22 4"/><path d="M21 12v7a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h11"/></svg>
+        <span>Hoy</span>
+      </button>
+      <button type="button" class="nav-btn" data-tab="trade">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/></svg>
+        <span>Trade</span>
+      </button>
+      <button type="button" class="nav-btn" data-tab="billeteras">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="2" y="5" width="20" height="14" rx="2"/><path d="M16 12h4"/></svg>
+        <span>Billeteras</span>
+      </button>
+      <button type="button" class="nav-btn" data-tab="progreso">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M3 17l6-6 4 4 8-8"/><path d="M14 7h7v7"/></svg>
+        <span>Progreso</span>
+      </button>
+    </nav>
+  </div>
+
+  <div id="toast" class="toast hidden" role="status" aria-live="polite"></div>
+
+  <script src="./app.js"></script>
+</body>
+</html>
