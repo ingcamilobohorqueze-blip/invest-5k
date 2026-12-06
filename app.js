@@ -11,8 +11,8 @@
       subtitle: 'Colchón en dólares • Hasta 6% E.A.',
       currency: 'USD',
       url: 'https://www.global66.com/co/',
-      androidHost: 'www.global66.com',
       androidPackage: 'com.global66.cards',
+      deepLinkScheme: null,
       fields: [{ key: 'global66Usd', label: 'Saldo USD' }]
     },
     {
@@ -21,8 +21,8 @@
       subtitle: 'Escudo emergencias • 9.35% E.A. en COP',
       currency: 'COP',
       url: 'https://nu.com.co/',
-      androidHost: 'nu.com.co',
       androidPackage: 'com.nu.production',
+      deepLinkScheme: 'nubank',
       fields: [{ key: 'nuCop', label: 'Saldo en Pesos (COP)' }]
     },
     {
@@ -31,8 +31,9 @@
       subtitle: 'Alcancía DCA semanal + reserva estable',
       currency: 'USD',
       url: 'https://www.binance.com/es-LA',
-      androidHost: 'www.binance.com',
       androidPackage: 'com.binance.dev',
+      deepLinkScheme: 'bnc',
+      deepLinkHost: 'app.binance.com',
       fields: [
         { key: 'binanceBtcUsd', label: 'BTC (valor en USD)' },
         { key: 'binanceUsdc', label: 'USDC / USDT (USD)' }
@@ -44,8 +45,8 @@
       subtitle: 'Caja aislada de Trade • Retiro 75% ganancias',
       currency: 'USD',
       url: 'https://pocketoption.com/',
-      androidHost: 'pocketoption.com',
       androidPackage: 'com.pocketoption.broker',
+      deepLinkScheme: null,
       fields: [{ key: 'pocketUsd', label: 'Saldo USD' }]
     },
     {
@@ -54,8 +55,8 @@
       subtitle: 'Alcancía quieta (no mover por comisiones)',
       currency: 'USD',
       url: 'https://crypto.com/app',
-      androidHost: 'crypto.com',
       androidPackage: 'co.mona.android',
+      deepLinkScheme: 'crypto',
       fields: [{ key: 'cryptoComUsd', label: 'Saldo USD' }]
     }
   ];
@@ -64,11 +65,12 @@
 
   function getAppLinkAttrs(walletId) {
     const w = WALLET_META.find((item) => item.id === walletId);
-    if (!w) return { href: '#', targetAttr: '' };
-    if (IS_ANDROID && w.androidPackage) {
+    if (!w) return { href: '#', targetAttr: 'target="_blank" rel="noopener"' };
+    if (IS_ANDROID && w.deepLinkScheme && w.androidPackage) {
+      const host = w.deepLinkHost || '';
       const fallback = encodeURIComponent(w.url);
-      const intentUrl = `intent://${w.androidHost}/#Intent;scheme=https;package=${w.androidPackage};S.browser_fallback_url=${fallback};end`;
-      return { href: intentUrl, targetAttr: '' };
+      const intentUrl = `intent://${host}/#Intent;scheme=${w.deepLinkScheme};package=${w.androidPackage};S.browser_fallback_url=${fallback};end`;
+      return { href: intentUrl, targetAttr: 'target="_blank" rel="noopener"' };
     }
     return { href: w.url, targetAttr: 'target="_blank" rel="noopener"' };
   }
@@ -1028,12 +1030,10 @@
     if (binanceLink) {
       const b = getAppLinkAttrs('binance');
       binanceLink.href = b.href;
-      if (IS_ANDROID) binanceLink.removeAttribute('target');
     }
     if (pocketLink) {
       const p = getAppLinkAttrs('pocket');
       pocketLink.href = p.href;
-      if (IS_ANDROID) pocketLink.removeAttribute('target');
     }
   }
 
