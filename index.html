@@ -18,7 +18,7 @@
     <!-- Top Bar -->
     <header class="top-bar">
       <div>
-        <span class="eyebrow">PLAN HÍBRIDO • META $5,000 USD • <span id="appVersionBadge">v1.1.4</span></span>
+        <span class="eyebrow">PLAN HÍBRIDO • META $5,000 USD • <span id="appVersionBadge">v1.2.0</span></span>
         <h1 class="brand-title">Invest 5K</h1>
       </div>
       <div class="top-actions">
@@ -157,19 +157,37 @@
 
           <!-- Pre-market Checklist -->
           <div class="premarket-box mb-12">
-            <div class="tile-title mb-6">Checklist Pre-Mercado (Obligatorio)</div>
+            <div class="tile-title mb-6">Checklist Pre-Mercado (EMA 100 + MACD 1M)</div>
             <label class="check-row small">
               <input type="checkbox" class="pre-check" />
-              <span>Estoy descansado y sin pendientes urgentes de Videm / Levanna</span>
+              <span>Estoy tranquilo, descansado y sin pendientes urgentes de Videm / Levanna</span>
             </label>
             <label class="check-row small">
               <input type="checkbox" class="pre-check" />
-              <span>Revisé tendencia, soportes/resistencias y noticias de alto impacto</span>
+              <span>Activo con <strong>Payout ≥ 85%</strong> y tendencia clara (no lateral sobre EMA 100)</span>
             </label>
             <label class="check-row small">
               <input type="checkbox" class="pre-check" />
-              <span>Acepto cerrar al cumplir Stop Win, Stop Loss o los 25 minutos</span>
+              <span>Acepto cerrar sin dudar al cumplir Stop Win, Stop Loss o los 25 min (cero sobreoperar)</span>
             </label>
+          </div>
+
+          <!-- Tarjeta de Reglas Rápidas EMA 100 + MACD -->
+          <div class="strategy-grid mb-12">
+            <div class="rule-pill rule-buy">
+              <strong>SOLO COMPRA (CALL 1M)</strong>
+              <span>Precio &gt; EMA 100 + MACD cruza ↑ Señal</span>
+            </div>
+            <div class="rule-pill rule-sell">
+              <strong>SOLO VENTA (PUT 1M)</strong>
+              <span>Precio &lt; EMA 100 + MACD cruza ↓ Señal</span>
+            </div>
+          </div>
+          <div class="payout-warn hidden mb-10" id="payoutWarnBanner">
+            Payout menor al 85%: busca otro activo antes de operar (Regla #4).
+          </div>
+          <div class="overconf-warn hidden mb-10" id="overconfBanner">
+            ¡Racha ganadora! Alerta anti-exceso de confianza: respeta tu Stop Win y no sobreoperes.
           </div>
 
           <!-- Timer & Session Controls -->
@@ -230,7 +248,7 @@
 
         <!-- Reglas configurables & Drenaje -->
         <div class="card">
-          <h2 class="mb-10">Límites de Disciplina (Método 1M)</h2>
+          <h2 class="mb-10">Reglas Oficiales — EMA 100 + MACD (1M)</h2>
           <div class="grid-3">
             <div>
               <label class="tiny muted" for="ruleMaxOps">Máx. Ops</label>
@@ -246,7 +264,10 @@
             </div>
           </div>
           <div class="advice-box mt-10">
-            <strong>Capítulo 2 pendiente:</strong> Aquí integraremos tus reglas exactas de entrada para el método de 1 minuto (indicadores, filtros y gatillos).
+            <strong>Filtro estricto:</strong><br/>
+            • <strong>No operar</strong> cruces de MACD en contra de la EMA 100.<br/>
+            • <strong>No operar</strong> activos con payout &lt; 85% (equilibrio matemático: 54.1%).<br/>
+            • <strong>No operar</strong> si el precio zigzaguea pegado a la EMA 100 (mercado lateral).
           </div>
         </div>
 

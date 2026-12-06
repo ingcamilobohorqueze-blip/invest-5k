@@ -1,7 +1,7 @@
 (() => {
   'use strict';
 
-  const APP_VERSION = '1.1.4';
+  const APP_VERSION = '1.2.0';
   const STORAGE_KEY = 'invest_5k_state_v1';
   const GOAL_USD = 5000;
 
@@ -493,6 +493,7 @@
     timerId: null,
     wins: 0,
     losses: 0,
+    consecutiveWins: 0,
     consecutiveLosses: 0,
     pnl: 0
   };
@@ -553,6 +554,16 @@
     document.getElementById('btnLogLoss').disabled = !canLog;
     document.getElementById('btnSaveSession').disabled = ops === 0;
 
+    const payoutWarn = document.getElementById('payoutWarnBanner');
+    if (payoutWarn) {
+      payoutWarn.classList.toggle('hidden', state.tradeSettings.payout >= 85);
+    }
+
+    const overconf = document.getElementById('overconfBanner');
+    if (overconf) {
+      overconf.classList.toggle('hidden', !(session.active && !session.locked && session.consecutiveWins >= 3));
+    }
+
     const lockBanner = document.getElementById('sessionLockBanner');
     lockBanner.classList.toggle('hidden', !session.locked);
     if (session.locked) {
@@ -575,6 +586,11 @@
     const checks = Array.from(document.querySelectorAll('.pre-check'));
     if (!checks.every((c) => c.checked)) {
       showToast('Marca los 3 puntos del Checklist Pre-Mercado primero');
+      return;
+    }
+    if (state.tradeSettings.payout < 85) {
+      showToast('Regla #4: el activo debe pagar ≥ 85% para operar');
+      renderTradeStats();
       return;
     }
     if (session.locked) {
@@ -605,6 +621,7 @@
     session.secondsLeft = 25 * 60;
     session.wins = 0;
     session.losses = 0;
+    session.consecutiveWins = 0;
     session.consecutiveLosses = 0;
     session.pnl = 0;
     document.getElementById('sessionStatusText').textContent = 'Completa el checklist para iniciar sesión';
@@ -627,6 +644,7 @@
   document.getElementById('btnLogWin').addEventListener('click', () => {
     if (!session.active || session.locked) return;
     session.wins++;
+    session.consecutiveWins++;
     session.consecutiveLosses = 0;
     session.pnl += state.tradeSettings.stake * (state.tradeSettings.payout / 100);
     evaluateSessionLimits();
@@ -636,6 +654,7 @@
   document.getElementById('btnLogLoss').addEventListener('click', () => {
     if (!session.active || session.locked) return;
     session.losses++;
+    session.consecutiveWins = 0;
     session.consecutiveLosses++;
     session.pnl -= state.tradeSettings.stake;
     evaluateSessionLimits();
