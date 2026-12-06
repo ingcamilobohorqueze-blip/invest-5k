@@ -1,6 +1,7 @@
 (() => {
   'use strict';
 
+  const APP_VERSION = '1.1.4';
   const STORAGE_KEY = 'invest_5k_state_v1';
   const GOAL_USD = 5000;
 
@@ -1094,6 +1095,8 @@
 
   // ---- Init ----
   function initRender() {
+    const verEl = document.getElementById('appVersionBadge');
+    if (verEl) verEl.textContent = `v${APP_VERSION}`;
     applyStaticAppLinks();
     renderHero();
     renderWeeklyChecks();
