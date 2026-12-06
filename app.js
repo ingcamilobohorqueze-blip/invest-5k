@@ -11,8 +11,6 @@
       subtitle: 'Colchón en dólares • Hasta 6% E.A.',
       currency: 'USD',
       url: 'https://www.global66.com/co/',
-      androidPackage: 'com.global66.cards',
-      deepLinkScheme: null,
       fields: [{ key: 'global66Usd', label: 'Saldo USD' }]
     },
     {
@@ -21,8 +19,6 @@
       subtitle: 'Escudo emergencias • 9.35% E.A. en COP',
       currency: 'COP',
       url: 'https://nu.com.co/',
-      androidPackage: 'com.nu.production',
-      deepLinkScheme: 'nubank',
       fields: [{ key: 'nuCop', label: 'Saldo en Pesos (COP)' }]
     },
     {
@@ -30,10 +26,7 @@
       name: 'Binance (BTC + USDC)',
       subtitle: 'Alcancía DCA semanal + reserva estable',
       currency: 'USD',
-      url: 'https://www.binance.com/es-LA',
-      androidPackage: 'com.binance.dev',
-      deepLinkScheme: 'bnc',
-      deepLinkHost: 'app.binance.com',
+      url: 'https://app.binance.com/',
       fields: [
         { key: 'binanceBtcUsd', label: 'BTC (valor en USD)' },
         { key: 'binanceUsdc', label: 'USDC / USDT (USD)' }
@@ -45,8 +38,6 @@
       subtitle: 'Caja aislada de Trade • Retiro 75% ganancias',
       currency: 'USD',
       url: 'https://pocketoption.com/',
-      androidPackage: 'com.pocketoption.broker',
-      deepLinkScheme: null,
       fields: [{ key: 'pocketUsd', label: 'Saldo USD' }]
     },
     {
@@ -55,24 +46,14 @@
       subtitle: 'Alcancía quieta (no mover por comisiones)',
       currency: 'USD',
       url: 'https://crypto.com/app',
-      androidPackage: 'co.mona.android',
-      deepLinkScheme: 'crypto',
       fields: [{ key: 'cryptoComUsd', label: 'Saldo USD' }]
     }
   ];
 
-  const IS_ANDROID = /Android/i.test(navigator.userAgent);
-
   function getAppLinkAttrs(walletId) {
     const w = WALLET_META.find((item) => item.id === walletId);
-    if (!w) return { href: '#', targetAttr: 'target="_blank" rel="noopener"' };
-    if (IS_ANDROID && w.deepLinkScheme && w.androidPackage) {
-      const host = w.deepLinkHost || '';
-      const fallback = encodeURIComponent(w.url);
-      const intentUrl = `intent://${host}/#Intent;scheme=${w.deepLinkScheme};package=${w.androidPackage};S.browser_fallback_url=${fallback};end`;
-      return { href: intentUrl, targetAttr: 'target="_blank" rel="noopener"' };
-    }
-    return { href: w.url, targetAttr: 'target="_blank" rel="noopener"' };
+    if (!w) return { href: '#', targetAttr: 'target="_blank" rel="noopener noreferrer"' };
+    return { href: w.url, targetAttr: 'target="_blank" rel="noopener noreferrer"' };
   }
 
   function parseLocaleNumber(raw, isIntegerCurrency = false) {
@@ -111,6 +92,8 @@
   function defaultState() {
     return {
       trm: 4200,
+      trmDate: '',
+      trmSource: 'Manual',
       balances: {
         global66Usd: 0,
         nuCop: 0,
@@ -754,11 +737,83 @@
     });
   }
 
+  function renderTrmAdvice() {
+    const trm = Number(state.trm) || 4200;
+    const copPer5 = Math.round(5 * trm).toLocaleString('es-CO');
+    const metaEl = document.getElementById('trmMetaLabel');
+    const box = document.getElementById('trmAdviceBox');
+    if (metaEl) {
+      metaEl.textContent = state.trmDate
+        ? `TRM ${state.trmSource} (${state.trmDate}) • $5 USD ≈ $${copPer5} COP`
+        : `Tasa manual • $5 USD ≈ $${copPer5} COP`;
+    }
+    if (!box) return;
+    if (trm <= 4050) {
+      box.innerHTML = `<strong>Dólar económico ($${Math.round(trm).toLocaleString('es-CO')}):</strong> Buen momento para convertir COP → USD en <strong>Global66</strong> o comprar USDT en <strong>Binance</strong>. Hoy tus $5 USD cuestan ~$${copPer5} COP.`;
+    } else if (trm >= 4350) {
+      box.innerHTML = `<strong>Dólar alto ($${Math.round(trm).toLocaleString('es-CO')}):</strong> Conviene priorizar tu aporte en pesos en <strong>Nu Cajitas (9.35% E.A.)</strong> y mantener solo el movimiento mínimo en Global66. Hoy $5 USD ≈ $${copPer5} COP.`;
+    } else {
+      box.innerHTML = `<strong>Dólar en zona neutra ($${Math.round(trm).toLocaleString('es-CO')}):</strong> Sigue tu distribución normal (4 aportes de $5 USD ≈ $${copPer5} COP c/u).`;
+    }
+  }
+
+  async function fetchOfficialTrm(silent = false) {
+    const btn = document.getElementById('btnFetchTrm');
+    if (btn && !silent) btn.textContent = 'Consultando TRM...';
+    try {
+      // 1. Fuente oficial Datos Abiertos Colombia (Superfinanciera / BanRep)
+      const res = await fetch('https://www.datos.gov.co/resource/32sa-8pi3.json?$order=vigenciadesde%20DESC&$limit=1');
+      if (res.ok) {
+        const data = await res.json();
+        if (Array.isArray(data) && data[0] && data[0].valor) {
+          state.trm = Math.round(Number(data[0].valor));
+          state.trmDate = String(data[0].vigenciadesde || todayIso()).slice(0, 10);
+          state.trmSource = 'BanRep/SFC';
+          saveState();
+          renderWallets();
+          renderHero();
+          renderWeeklyChecks();
+          renderTrmAdvice();
+          if (!silent) showToast(`TRM oficial actualizada: $${state.trm.toLocaleString('es-CO')} COP`);
+          return;
+        }
+      }
+      // 2. Respaldo tasa de mercado USD/COP
+      const res2 = await fetch('https://open.er-api.com/v6/latest/USD');
+      if (res2.ok) {
+        const data2 = await res2.json();
+        if (data2 && data2.rates && data2.rates.COP) {
+          state.trm = Math.round(Number(data2.rates.COP));
+          state.trmDate = todayIso();
+          state.trmSource = 'Mercado USD/COP';
+          saveState();
+          renderWallets();
+          renderHero();
+          renderWeeklyChecks();
+          renderTrmAdvice();
+          if (!silent) showToast(`Tasa actualizada: $${state.trm.toLocaleString('es-CO')} COP`);
+          return;
+        }
+      }
+      if (!silent) showToast('No se pudo consultar la TRM; puedes ingresarla manualmente');
+    } catch {
+      if (!silent) showToast('Sin conexión para consultar TRM; usando valor guardado');
+    } finally {
+      if (btn) btn.textContent = 'Actualizar TRM Oficial Hoy';
+    }
+  }
+
+  document.getElementById('btnFetchTrm').addEventListener('click', () => fetchOfficialTrm(false));
+
   document.getElementById('trmInput').addEventListener('change', (e) => {
-    state.trm = Math.max(2000, Number(e.target.value) || 4200);
+    state.trm = Math.max(2000, parseLocaleNumber(e.target.value, true) || 4200);
+    state.trmSource = 'Manual';
+    state.trmDate = todayIso();
     saveState();
     renderWallets();
     renderHero();
+    renderWeeklyChecks();
+    renderTrmAdvice();
   });
 
   document.getElementById('btnSaveBalances').addEventListener('click', () => {
@@ -1048,6 +1103,10 @@
     renderTradeStats();
     renderSessionsHistory();
     renderWallets();
+    renderTrmAdvice();
+    if (state.trmDate !== todayIso()) {
+      fetchOfficialTrm(true);
+    }
   }
 
   initRender();

@@ -1,4 +1,4 @@
-const CACHE_NAME = 'invest-5k-v3';
+const CACHE_NAME = 'invest-5k-v4';
 const ASSETS = [
   './',
   './index.html',
@@ -30,6 +30,7 @@ self.addEventListener('activate', (event) => {
 
 self.addEventListener('fetch', (event) => {
   if (event.request.method !== 'GET') return;
+  if (!event.request.url.startsWith(self.location.origin)) return;
   // Network-first so updates pushed to GitHub Pages show up immediately, falling back to cache offline
   event.respondWith(
     fetch(event.request)

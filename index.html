@@ -278,10 +278,16 @@
         <div class="card">
           <div class="row-between mb-8">
             <div>
-              <h2>Tasa TRM (COP → USD)</h2>
-              <p class="muted small">Convierte tu saldo de Nu Cajitas automáticamente a USD.</p>
+              <h2>TRM del Día (COP → USD)</h2>
+              <p class="muted small" id="trmMetaLabel">Convierte Nu Cajitas a USD y guía tus compras</p>
             </div>
-            <input id="trmInput" type="number" min="2000" max="8000" step="10" class="input-field trm-field" value="4200" />
+            <input id="trmInput" type="text" inputmode="numeric" class="input-field trm-field" value="4200" />
+          </div>
+          <div class="row-gap">
+            <button type="button" class="btn btn-secondary full-width" id="btnFetchTrm">Actualizar TRM Oficial Hoy</button>
+          </div>
+          <div class="advice-box mt-8" id="trmAdviceBox">
+            Cargando referencia cambiaria...
           </div>
         </div>
 
