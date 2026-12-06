@@ -1,7 +1,7 @@
 (() => {
   'use strict';
 
-  const APP_VERSION = '1.2.0';
+  const APP_VERSION = '1.3.0';
   const STORAGE_KEY = 'invest_5k_state_v1';
   const GOAL_USD = 5000;
 
@@ -24,8 +24,8 @@
     },
     {
       id: 'binance',
-      name: 'Binance (BTC + USDC)',
-      subtitle: 'Alcancía DCA semanal + reserva estable',
+      name: 'Binance DCA (BTC + USDC)',
+      subtitle: 'Alcancía semanal + reserva estable',
       currency: 'USD',
       url: 'https://app.binance.com/',
       fields: [
@@ -35,11 +35,11 @@
     },
     {
       id: 'pocket',
-      name: 'Pocket Option',
-      subtitle: 'Caja aislada de Trade • Retiro 75% ganancias',
+      name: 'Binance Bot Spot (4H)',
+      subtitle: 'Capital USDT/Posiciones Bot v3.1 (ETH/BNB/BTC)',
       currency: 'USD',
-      url: 'https://pocketoption.com/',
-      fields: [{ key: 'pocketUsd', label: 'Saldo USD' }]
+      url: 'https://app.binance.com/',
+      fields: [{ key: 'pocketUsd', label: 'Saldo Bot (USD)' }]
     },
     {
       id: 'cryptocom',
@@ -62,12 +62,10 @@
     const str = String(raw || '').trim().replace(/\s+/g, '');
     if (!str) return 0;
     if (isIntegerCurrency) {
-      // Para COP: "50.000" o "50,000" -> 50000
       const digitsOnly = str.replace(/[.,](?=\d{3}(\D|$))/g, '').replace(',', '.');
       const n = Number(digitsOnly);
       return Number.isFinite(n) ? n : 0;
     }
-    // Para USD: acepta tanto "8,6" como "8.6"
     const normalized = str.replace(',', '.');
     const n = Number(normalized);
     return Number.isFinite(n) ? n : 0;
@@ -116,14 +114,7 @@
       },
       global66MonthlyDone: {},
       binanceTargetBtc: 70,
-      tradeSettings: {
-        slot: '04:00',
-        maxOps: 8,
-        stopWin: 5,
-        stopLoss: 2,
-        stake: 1,
-        payout: 85
-      },
+      botMode: 'SIMULATION',
       projection: {
         annualYield: 10,
         extraMonthly: 60
@@ -150,7 +141,6 @@
           ...(parsed.weekly || {}),
           checks: { ...base.weekly.checks, ...((parsed.weekly && parsed.weekly.checks) || {}) }
         },
-        tradeSettings: { ...base.tradeSettings, ...(parsed.tradeSettings || {}) },
         projection: { ...base.projection, ...(parsed.projection || {}) }
       };
       const currentWeek = getWeekKey();
@@ -198,24 +188,6 @@
     showToast._t = setTimeout(() => el.classList.add('hidden'), 2600);
   }
 
-  function playAlertTone() {
-    try {
-      if (navigator.vibrate) navigator.vibrate([180, 90, 180]);
-      const ctx = new (window.AudioContext || window.webkitAudioContext)();
-      const osc = ctx.createOscillator();
-      const gain = ctx.createGain();
-      osc.type = 'sine';
-      osc.frequency.value = 660;
-      gain.gain.value = 0.08;
-      osc.connect(gain);
-      gain.connect(ctx.destination);
-      osc.start();
-      osc.stop(ctx.currentTime + 0.25);
-    } catch {
-      // Audio blocked by browser policy
-    }
-  }
-
   // ---- Navigation ----
   const navButtons = document.querySelectorAll('.nav-btn');
   const tabViews = document.querySelectorAll('.tab-view');
@@ -249,7 +221,7 @@
     const overflowOn = state.weekly.pocketOverflow;
     const targetNames = {
       global66: 'Global66 (USD)',
-      binance: 'Binance (BTC/USDC)',
+      binance: 'Binance DCA (BTC/USDC)',
       nu: 'Nu Cajitas (COP)'
     };
 
@@ -262,7 +234,7 @@
       },
       {
         key: 'binance',
-        title: 'Binance — $5 USD',
+        title: 'Binance DCA — $5 USD',
         desc: 'Compra semanal BTC / USDC según rebalanceo',
         walletId: 'binance'
       },
@@ -274,10 +246,10 @@
       },
       {
         key: 'pocket',
-        title: overflowOn ? `Desborde Pocket → ${targetNames[state.weekly.overflowTarget]}` : 'Pocket Option — $5 USD',
+        title: overflowOn ? `Desborde Bot → ${targetNames[state.weekly.overflowTarget]}` : 'Binance Bot Spot — $5 USD',
         desc: overflowOn
-          ? 'Pocket ya tiene saldo/ganancia: redirige estos $5 a tu cajita elegida'
-          : 'Solo si necesitas fondear tu caja aislada de Trade',
+          ? 'Bot ya tiene capital/ganancia: redirige estos $5 a tu cajita elegida'
+          : 'Acumular USDT para el Bot v3.1 (ETH/BNB/BTC 4H)',
         walletId: overflowOn ? state.weekly.overflowTarget : 'pocket'
       }
     ];
@@ -396,8 +368,6 @@
 
   // ---- Calendar .ics Generator & Local Notification ----
   document.getElementById('btnExportIcs').addEventListener('click', () => {
-    const slot = state.tradeSettings.slot || '04:00';
-    const [hh, mm] = slot.split(':');
     const now = new Date();
     const dtStamp = now.toISOString().replace(/[-:]/g, '').split('.')[0] + 'Z';
     const y = now.getFullYear();
@@ -407,47 +377,44 @@
     const ics = [
       'BEGIN:VCALENDAR',
       'VERSION:2.0',
-      'PRODID:-//Invest 5K//Plan Hibrido//ES',
+      'PRODID:-//Invest 5K//Plan Hibrido v1.3//ES',
       'CALSCALE:GREGORIAN',
-      // Evento 1: Sesión Pocket Option (L-J)
-      'BEGIN:VEVENT',
-      `UID:pocket-trade-${y}${m}${d}@invest5k`,
-      `DTSTAMP:${dtStamp}`,
-      `DTSTART:${y}${m}${d}T${hh}${mm}00`,
-      `DURATION:PT25M`,
-      'RRULE:FREQ=WEEKLY;BYDAY=MO,TU,WE,TH',
-      'SUMMARY:Invest 5K — Sesión Pocket Option (25 min)',
-      'DESCRIPTION:Abre Invest 5K -> Pestaña Trade. Checklist pre-mercado + límite 25 min + Stop Loss estricto.',
-      'BEGIN:VALARM',
-      'TRIGGER:-PT5M',
-      'ACTION:DISPLAY',
-      'DESCRIPTION:Prepárate para tu bloque de 25 min en Pocket Option',
-      'END:VALARM',
-      'END:VEVENT',
-      // Evento 2: Aporte Semanal Global66 + Binance + Nu (Lunes 8am)
       'BEGIN:VEVENT',
       `UID:weekly-4x5-${y}${m}${d}@invest5k`,
       `DTSTAMP:${dtStamp}`,
       `DTSTART:${y}${m}${d}T080000`,
-      'DURATION:PT15M',
+      `DURATION:PT15M`,
       'RRULE:FREQ=WEEKLY;BYDAY=MO',
-      'SUMMARY:Invest 5K — 4 Aportes de $5 USD (Global66, Binance, Nu, Pocket)',
-      'DESCRIPTION:Ejecuta tus 4 aportes semanales de $5 USD. Si Pocket Option tiene saldo/ganancia, redirige los $5 a otra cajita.',
+      'SUMMARY:Invest 5K — 4 Aportes de $5 USD (Global66, Binance DCA, Nu, Bot)',
+      'DESCRIPTION:Ejecuta tus 4 aportes semanales de $5 USD. Si el Bot Binance tiene capital/ganancia, activa el Desborde en Invest 5K.',
       'BEGIN:VALARM',
       'TRIGGER:PT0M',
       'ACTION:DISPLAY',
       'DESCRIPTION:Hora de tus 4 aportes semanales de $5 USD',
       'END:VALARM',
       'END:VEVENT',
-      // Evento 3: Drenaje semanal Pocket Option (Viernes 6pm)
+      'BEGIN:VEVENT',
+      `UID:bot-4h-check-${y}${m}${d}@invest5k`,
+      `DTSTAMP:${dtStamp}`,
+      `DTSTART:${y}${m}${d}T170000`,
+      `DURATION:PT10M`,
+      'RRULE:FREQ=WEEKLY;BYDAY=WE,SU',
+      'SUMMARY:Invest 5K — Revisar Radar Bot 4H (ETH/BNB/BTC)',
+      'DESCRIPTION:Abre Invest 5K -> Pestaña Bot 4H y escanea el Tridente Spot (EMA 100 + Supertrend).',
+      'BEGIN:VALARM',
+      'TRIGGER:PT0M',
+      'ACTION:DISPLAY',
+      'DESCRIPTION:Revisión rápida del Bot Binance Spot 4H',
+      'END:VALARM',
+      'END:VEVENT',
       'BEGIN:VEVENT',
       `UID:weekly-skim-${y}${m}${d}@invest5k`,
       `DTSTAMP:${dtStamp}`,
       `DTSTART:${y}${m}${d}T180000`,
-      'DURATION:PT15M',
+      `DURATION:PT15M`,
       'RRULE:FREQ=WEEKLY;BYDAY=FR',
-      'SUMMARY:Invest 5K — Drenaje 75% Ganancias Pocket Option + Actualizar Saldos',
-      'DESCRIPTION:Si cerraste la semana en ganancia en Pocket Option, retira el 75% hacia Global66/Binance y actualiza saldos en Invest 5K.',
+      'SUMMARY:Invest 5K — Drenaje 75% Ganancias Bot + Actualizar Saldos',
+      'DESCRIPTION:Si el Bot cerró operaciones en verde, mueve el 75% a Global66/Nu/DCA y actualiza tus saldos en Invest 5K.',
       'BEGIN:VALARM',
       'TRIGGER:PT0M',
       'ACTION:DISPLAY',
@@ -461,10 +428,10 @@
     const url = URL.createObjectURL(blob);
     const a = document.createElement('a');
     a.href = url;
-    a.download = 'Invest5K_Alertas.ics';
+    a.download = 'Invest5K_Alertas_v1.3.ics';
     a.click();
     URL.revokeObjectURL(url);
-    showToast('Archivo .ics descargado — ábrelo para importar a tu Calendario');
+    showToast('Archivo .ics descargado — ábrelo para importar al Calendario');
   });
 
   document.getElementById('btnEnableNotif').addEventListener('click', async () => {
@@ -474,8 +441,8 @@
     }
     const perm = await Notification.requestPermission();
     if (perm === 'granted') {
-      new Notification('Invest 5K activo', {
-        body: 'Recuerda: 4 aportes semanales de $5 USD y sesiones disciplinadas de 25 min.',
+      new Notification('Invest 5K v1.3.0 activo', {
+        body: '4 aportes de $5 USD semanales + Bot Spot 4H (ETH/BNB/BTC).',
         icon: './icon-192.png'
       });
       showToast('Notificación local enviada');
@@ -484,218 +451,182 @@
     }
   });
 
-  // ---- TAB 2: TRADE (POCKET OPTION 25 MIN) ----
-  const session = {
-    active: false,
-    locked: false,
-    lockReason: '',
-    secondsLeft: 25 * 60,
-    timerId: null,
-    wins: 0,
-    losses: 0,
-    consecutiveWins: 0,
-    consecutiveLosses: 0,
-    pnl: 0
-  };
+  // ---- TAB 2: BOT 4H (RADAR EN VIVO EMA 100 + SUPERTREND) ----
+  function calcEMA(values, length) {
+    const out = new Array(values.length).fill(null);
+    if (values.length < length) return out;
+    let sum = 0;
+    for (let i = 0; i < length; i++) sum += values[i];
+    let ema = sum / length;
+    out[length - 1] = ema;
+    const k = 2 / (length + 1);
+    for (let i = length; i < values.length; i++) {
+      ema = values[i] * k + ema * (1 - k);
+      out[i] = ema;
+    }
+    return out;
+  }
 
-  function updateTradeRuleInputs() {
-    const ts = state.tradeSettings;
-    document.getElementById('ruleMaxOps').value = ts.maxOps;
-    document.getElementById('ruleStopWin').value = ts.stopWin;
-    document.getElementById('ruleStopLoss').value = ts.stopLoss;
-    document.getElementById('tradeStake').value = ts.stake;
-    document.getElementById('tradePayout').value = ts.payout;
-
-    document.querySelectorAll('.pill-choice').forEach((btn) => {
-      btn.classList.toggle('active', btn.dataset.slot === ts.slot);
+  function calcATR(candles, length) {
+    const tr = candles.map((c, i) => {
+      if (i === 0) return c.high - c.low;
+      const pc = candles[i - 1].close;
+      return Math.max(c.high - c.low, Math.abs(c.high - pc), Math.abs(c.low - pc));
     });
+    const out = new Array(candles.length).fill(null);
+    if (tr.length < length) return out;
+    let sum = 0;
+    for (let i = 0; i < length; i++) sum += tr[i];
+    let rma = sum / length;
+    out[length - 1] = rma;
+    for (let i = length; i < tr.length; i++) {
+      rma = (rma * (length - 1) + tr[i]) / length;
+      out[i] = rma;
+    }
+    return out;
   }
 
-  document.querySelectorAll('.pill-choice').forEach((btn) => {
-    btn.addEventListener('click', () => {
-      state.tradeSettings.slot = btn.dataset.slot;
-      saveState();
-      updateTradeRuleInputs();
-      showToast(`Horario fijado a ${btn.textContent}`);
-    });
-  });
+  function calcSupertrendDir(candles, factor = 3.0, atrLen = 10) {
+    const atr = calcATR(candles, atrLen);
+    const n = candles.length;
+    const ub = new Array(n).fill(null);
+    const lb = new Array(n).fill(null);
+    const st = new Array(n).fill(null);
+    const dir = new Array(n).fill(null);
 
-  ['ruleMaxOps', 'ruleStopWin', 'ruleStopLoss', 'tradeStake', 'tradePayout'].forEach((id) => {
-    document.getElementById(id).addEventListener('change', () => {
-      state.tradeSettings.maxOps = Math.max(1, Number(document.getElementById('ruleMaxOps').value) || 8);
-      state.tradeSettings.stopWin = Math.max(1, Number(document.getElementById('ruleStopWin').value) || 5);
-      state.tradeSettings.stopLoss = Math.max(1, Number(document.getElementById('ruleStopLoss').value) || 2);
-      state.tradeSettings.stake = Math.max(0.5, parseLocaleNumber(document.getElementById('tradeStake').value) || 1);
-      state.tradeSettings.payout = Math.max(50, Math.min(98, Number(document.getElementById('tradePayout').value) || 85));
-      saveState();
-      renderTradeStats();
-    });
-  });
-
-  function formatTimer(sec) {
-    const m = Math.floor(sec / 60);
-    const s = sec % 60;
-    return `${String(m).padStart(2, '0')}:${String(s).padStart(2, '0')}`;
-  }
-
-  function renderTradeStats() {
-    const ops = session.wins + session.losses;
-    const wr = ops > 0 ? Math.round((session.wins / ops) * 100) : 0;
-    document.getElementById('timerDisplay').textContent = formatTimer(session.secondsLeft);
-    document.getElementById('statOps').textContent = `${ops} / ${state.tradeSettings.maxOps}`;
-    document.getElementById('statWL').textContent = `${session.wins}W / ${session.losses}L`;
-    document.getElementById('statWr').textContent = `${wr}%`;
-    const pnlEl = document.getElementById('statPnl');
-    pnlEl.textContent = `${session.pnl >= 0 ? '+' : '-'}${formatUsd(Math.abs(session.pnl))}`;
-    pnlEl.style.color = session.pnl > 0 ? '#10b981' : session.pnl < 0 ? '#f87171' : '#eef2ff';
-
-    const canLog = session.active && !session.locked;
-    document.getElementById('btnLogWin').disabled = !canLog;
-    document.getElementById('btnLogLoss').disabled = !canLog;
-    document.getElementById('btnSaveSession').disabled = ops === 0;
-
-    const payoutWarn = document.getElementById('payoutWarnBanner');
-    if (payoutWarn) {
-      payoutWarn.classList.toggle('hidden', state.tradeSettings.payout >= 85);
-    }
-
-    const overconf = document.getElementById('overconfBanner');
-    if (overconf) {
-      overconf.classList.toggle('hidden', !(session.active && !session.locked && session.consecutiveWins >= 3));
-    }
-
-    const lockBanner = document.getElementById('sessionLockBanner');
-    lockBanner.classList.toggle('hidden', !session.locked);
-    if (session.locked) {
-      document.getElementById('lockReasonTitle').textContent = `SESIÓN CERRADA — ${session.lockReason}`;
-    }
-  }
-
-  function lockSession(reason) {
-    session.active = false;
-    session.locked = true;
-    session.lockReason = reason;
-    clearInterval(session.timerId);
-    session.timerId = null;
-    document.getElementById('sessionStatusText').textContent = 'Sesión bloqueada por disciplina. Guarda en bitácora y cierra Pocket Option.';
-    playAlertTone();
-    renderTradeStats();
-  }
-
-  document.getElementById('btnStartSession').addEventListener('click', () => {
-    const checks = Array.from(document.querySelectorAll('.pre-check'));
-    if (!checks.every((c) => c.checked)) {
-      showToast('Marca los 3 puntos del Checklist Pre-Mercado primero');
-      return;
-    }
-    if (state.tradeSettings.payout < 85) {
-      showToast('Regla #4: el activo debe pagar ≥ 85% para operar');
-      renderTradeStats();
-      return;
-    }
-    if (session.locked) {
-      showToast('Sesión cerrada. Usa Reiniciar solo en tu próximo bloque.');
-      return;
-    }
-    if (session.active) return;
-
-    session.active = true;
-    document.getElementById('sessionStatusText').textContent = `En curso (${state.tradeSettings.slot}) • Respeta tus límites`;
-    session.timerId = setInterval(() => {
-      session.secondsLeft--;
-      if (session.secondsLeft <= 0) {
-        session.secondsLeft = 0;
-        lockSession('LÍMITE DE 25 MINUTOS');
-      } else {
-        renderTradeStats();
+    for (let i = 0; i < n; i++) {
+      if (atr[i] === null) continue;
+      const hl2 = (candles[i].high + candles[i].low) / 2;
+      const bu = hl2 + factor * atr[i];
+      const bl = hl2 - factor * atr[i];
+      if (i === 0 || ub[i - 1] === null) {
+        ub[i] = bu; lb[i] = bl; dir[i] = 1; st[i] = bu;
+        continue;
       }
-    }, 1000);
-    renderTradeStats();
-  });
-
-  function resetSession() {
-    clearInterval(session.timerId);
-    session.active = false;
-    session.locked = false;
-    session.lockReason = '';
-    session.secondsLeft = 25 * 60;
-    session.wins = 0;
-    session.losses = 0;
-    session.consecutiveWins = 0;
-    session.consecutiveLosses = 0;
-    session.pnl = 0;
-    document.getElementById('sessionStatusText').textContent = 'Completa el checklist para iniciar sesión';
-    renderTradeStats();
-  }
-
-  document.getElementById('btnResetSession').addEventListener('click', resetSession);
-
-  function evaluateSessionLimits() {
-    const ops = session.wins + session.losses;
-    if (session.consecutiveLosses >= state.tradeSettings.stopLoss) {
-      lockSession(`STOP LOSS (${session.consecutiveLosses} pérdidas seguidas)`);
-    } else if (session.wins >= state.tradeSettings.stopWin) {
-      lockSession(`STOP WIN (${session.wins} ganadas — ¡asegura utilidad!)`);
-    } else if (ops >= state.tradeSettings.maxOps) {
-      lockSession(`LÍMITE DE ${state.tradeSettings.maxOps} OPERACIONES`);
+      const pc = candles[i - 1].close;
+      ub[i] = (bu < ub[i - 1] || pc > ub[i - 1]) ? bu : ub[i - 1];
+      lb[i] = (bl > lb[i - 1] || pc < lb[i - 1]) ? bl : lb[i - 1];
+      dir[i] = st[i - 1] === ub[i - 1]
+        ? (candles[i].close > ub[i] ? -1 : 1)
+        : (candles[i].close < lb[i] ? 1 : -1);
+      st[i] = dir[i] === -1 ? lb[i] : ub[i];
     }
+    return dir;
   }
 
-  document.getElementById('btnLogWin').addEventListener('click', () => {
-    if (!session.active || session.locked) return;
-    session.wins++;
-    session.consecutiveWins++;
-    session.consecutiveLosses = 0;
-    session.pnl += state.tradeSettings.stake * (state.tradeSettings.payout / 100);
-    evaluateSessionLimits();
-    renderTradeStats();
+  function renderBotModePills() {
+    document.querySelectorAll('.bot-mode-pill').forEach((btn) => {
+      btn.classList.toggle('active', btn.dataset.mode === state.botMode);
+    });
+  }
+
+  document.querySelectorAll('.bot-mode-pill').forEach((btn) => {
+    btn.addEventListener('click', () => {
+      state.botMode = btn.dataset.mode;
+      saveState();
+      renderBotModePills();
+      showToast(`Modo Bot actualizado a ${state.botMode}`);
+    });
   });
 
-  document.getElementById('btnLogLoss').addEventListener('click', () => {
-    if (!session.active || session.locked) return;
-    session.losses++;
-    session.consecutiveWins = 0;
-    session.consecutiveLosses++;
-    session.pnl -= state.tradeSettings.stake;
-    evaluateSessionLimits();
-    renderTradeStats();
-  });
+  async function scanBotMarket() {
+    const btn = document.getElementById('btnScanBotMarket');
+    const list = document.getElementById('botRadarList');
+    btn.textContent = 'Escaneando Binance 4H...';
+    btn.disabled = true;
 
-  document.getElementById('btnSaveSession').addEventListener('click', () => {
-    const ops = session.wins + session.losses;
-    if (ops === 0) return;
-    const wr = Math.round((session.wins / ops) * 100);
+    const symbols = ['ETHUSDT', 'BNBUSDT', 'BTCUSDT'];
+    const cards = [];
+
+    for (const sym of symbols) {
+      try {
+        const res = await fetch(`https://api.binance.com/api/v3/klines?symbol=${sym}&interval=4h&limit=160`);
+        if (!res.ok) throw new Error('HTTP ' + res.status);
+        const raw = await res.json();
+        const candles = raw.slice(0, -1).map((k) => ({
+          high: Number(k[2]),
+          low: Number(k[3]),
+          close: Number(k[4])
+        }));
+        const livePrice = Number(raw[raw.length - 1][4]);
+        const closes = candles.map((c) => c.close);
+        const ema = calcEMA(closes, 100);
+        const dir = calcSupertrendDir(candles, 3.0, 10);
+        const lastEma = ema[ema.length - 1];
+        const lastDir = dir[dir.length - 1];
+        const bull = livePrice > lastEma;
+        const stGreen = lastDir === -1;
+        const statusText = bull && stGreen
+          ? 'ZONA COMPRA ACTIVA'
+          : bull
+            ? 'ARRIBA EMA 100 (Esperar ST Verde)'
+            : 'BAJISTA (Protegiendo USDT)';
+        const badgeClass = bull && stGreen ? 'badge-emerald' : 'badge-blue';
+
+        cards.push(`
+          <div class="check-card${bull && stGreen ? ' done' : ''}">
+            <div>
+              <div class="tile-title">${sym} — ${formatUsd(livePrice)}</div>
+              <div class="muted tiny">EMA 100: ${formatUsd(lastEma)} • ST: ${stGreen ? 'VERDE' : 'ROJO'}</div>
+              <div class="tiny mt-6" style="color:${bull && stGreen ? '#10b981' : '#94a3b8'}">${statusText}</div>
+            </div>
+            <span class="badge ${badgeClass}">${bull ? 'ALCISTA' : 'BAJISTA'}</span>
+          </div>
+        `);
+      } catch {
+        cards.push(`
+          <div class="check-card">
+            <div class="tile-title">${sym}</div>
+            <span class="muted tiny">Sin conexión</span>
+          </div>
+        `);
+      }
+    }
+
+    list.innerHTML = cards.join('');
+    btn.textContent = 'Escanear Mercado 4H en Vivo';
+    btn.disabled = false;
+    showToast('Radar 4H actualizado desde Binance');
+  }
+
+  document.getElementById('btnScanBotMarket').addEventListener('click', scanBotMarket);
+
+  document.getElementById('btnSaveBotLog').addEventListener('click', () => {
+    const sym = document.getElementById('botLogSymbol').value;
+    const pnl = parseLocaleNumber(document.getElementById('botLogPnl').value);
+    const note = document.getElementById('botLogNote').value.trim() || 'Operación Bot v3.1';
+    if (!document.getElementById('botLogPnl').value.trim()) {
+      showToast('Ingresa el resultado en USD');
+      return;
+    }
     state.sessions.unshift({
       date: todayIso(),
-      slot: state.tradeSettings.slot,
-      ops,
-      wins: session.wins,
-      losses: session.losses,
-      wr,
-      pnl: Number(session.pnl.toFixed(2)),
-      reason: session.lockReason || 'Cierre manual'
+      slot: `${sym} (${state.botMode})`,
+      pnl: Number(pnl.toFixed(2)),
+      reason: note
     });
-    if (state.sessions.length > 30) state.sessions.length = 30;
+    if (state.sessions.length > 40) state.sessions.length = 40;
+    document.getElementById('botLogPnl').value = '';
+    document.getElementById('botLogNote').value = '';
     saveState();
     renderSessionsHistory();
-    resetSession();
-    showToast('Sesión guardada en tu bitácora');
+    showToast('Operación guardada en Bitácora del Bot');
   });
 
   function renderSessionsHistory() {
     const list = document.getElementById('sessionsHistoryList');
     document.getElementById('sessionsCountLabel').textContent = `${state.sessions.length} registradas`;
     if (!state.sessions.length) {
-      list.innerHTML = '<p class="muted small">Aún no hay sesiones guardadas.</p>';
+      list.innerHTML = '<p class="muted small">Aún no hay operaciones registradas.</p>';
       return;
     }
-    list.innerHTML = state.sessions.slice(0, 8).map((s) => `
+    list.innerHTML = state.sessions.slice(0, 10).map((s) => `
       <div class="history-item">
         <div class="row-between">
-          <strong>${s.date} (${s.slot})</strong>
+          <strong>${s.date} • ${s.slot}</strong>
           <strong style="color:${s.pnl >= 0 ? '#10b981' : '#f87171'}">${s.pnl >= 0 ? '+' : '-'}${formatUsd(Math.abs(s.pnl))}</strong>
         </div>
-        <div class="muted tiny mt-6">${s.wins}W / ${s.losses}L (${s.wr}% WR) • ${s.reason}</div>
+        <div class="muted tiny mt-6">${s.reason || ''}</div>
       </div>
     `).join('');
   }
@@ -710,11 +641,11 @@
     }
     const withdraw = val * 0.75;
     const keep = val * 0.25;
-    box.innerHTML = `Retira <strong>${formatUsd(withdraw)} (75%)</strong> hacia Global66 / Binance / Nu y deja <strong>${formatUsd(keep)} (25%)</strong> en Pocket Option. Además, activa el <em>Desborde</em> en la pestaña Hoy para redirigir los $5 semanales.`;
+    box.innerHTML = `Retira <strong>${formatUsd(withdraw)} (75%)</strong> hacia Global66 / Nu / Binance DCA y deja <strong>${formatUsd(keep)} (25%)</strong> creciendo en el Bot Spot. Activa el <em>Desborde</em> en Hoy para redirigir los $5 semanales.`;
     box.classList.remove('hidden');
   });
 
-  // ---- TAB 3: BILLETERAS ----
+  // ---- TAB 3: BILLETERAS + TRM OFICIAL ----
   function renderWallets() {
     document.getElementById('trmInput').value = state.trm;
     const container = document.getElementById('walletsContainer');
@@ -781,7 +712,6 @@
     const btn = document.getElementById('btnFetchTrm');
     if (btn && !silent) btn.textContent = 'Consultando TRM...';
     try {
-      // 1. Fuente oficial Datos Abiertos Colombia (Superfinanciera / BanRep)
       const res = await fetch('https://www.datos.gov.co/resource/32sa-8pi3.json?$order=vigenciadesde%20DESC&$limit=1');
       if (res.ok) {
         const data = await res.json();
@@ -798,7 +728,6 @@
           return;
         }
       }
-      // 2. Respaldo tasa de mercado USD/COP
       const res2 = await fetch('https://open.er-api.com/v6/latest/USD');
       if (res2.ok) {
         const data2 = await res2.json();
@@ -859,7 +788,6 @@
 
   // ---- TAB 4: PROGRESO Y GRÁFICA ----
   function computeMonthlyPace() {
-    // Base plan: 4 x $5/week = $20/week (~$86.6/month) + extraMonthly
     const plannedMonthly = 86.6 + (Number(state.projection.extraMonthly) || 0);
     if (state.history.length < 2) {
       return plannedMonthly;
@@ -881,7 +809,6 @@
     const annualYield = (Number(state.projection.annualYield) || 0) / 100;
     const monthlyRate = annualYield / 12;
 
-    // Simulate months until $5,000 (cap at 72 months)
     const projPoints = [{ monthOffset: 0, value: currentTotal }];
     let simVal = currentTotal;
     let monthsToGoal = 0;
@@ -939,7 +866,6 @@
     const xOf = (step) => pad.left + (step / totalSteps) * chartW;
     const yOf = (val) => pad.top + chartH - (val / maxVal) * chartH;
 
-    // Grid lines
     ctx.strokeStyle = '#1e293b';
     ctx.lineWidth = 1;
     ctx.font = '10px system-ui, sans-serif';
@@ -954,7 +880,6 @@
       ctx.fillText(`$${v >= 1000 ? (v / 1000).toFixed(1) + 'k' : v}`, 4, y + 3);
     });
 
-    // Goal line ($5,000)
     const yGoal = yOf(GOAL_USD);
     ctx.save();
     ctx.strokeStyle = '#f59e0b';
@@ -966,7 +891,6 @@
     ctx.stroke();
     ctx.restore();
 
-    // Real history curve
     ctx.strokeStyle = '#10b981';
     ctx.lineWidth = 2.8;
     ctx.beginPath();
@@ -978,7 +902,6 @@
     });
     ctx.stroke();
 
-    // Real history dots
     ctx.fillStyle = '#10b981';
     state.history.forEach((pt, idx) => {
       ctx.beginPath();
@@ -986,7 +909,6 @@
       ctx.fill();
     });
 
-    // Projection curve
     const startStep = state.history.length - 1;
     ctx.save();
     ctx.strokeStyle = '#3b82f6';
@@ -1002,7 +924,6 @@
     ctx.stroke();
     ctx.restore();
 
-    // X-axis labels
     ctx.fillStyle = '#94a3b8';
     ctx.fillText('Hoy', xOf(startStep) - 8, height - 8);
     ctx.fillText(`+${horizonMonths}m`, width - pad.right - 26, height - 8);
@@ -1013,8 +934,8 @@
     const rows = [
       { label: 'Global66 (USD)', usd: Number(b.global66Usd) || 0 },
       { label: 'Nu Cajitas (COP→USD)', usd: (Number(b.nuCop) || 0) / (Number(state.trm) || 4200) },
-      { label: 'Binance (BTC + USDC)', usd: (Number(b.binanceBtcUsd) || 0) + (Number(b.binanceUsdc) || 0) },
-      { label: 'Pocket Option', usd: Number(b.pocketUsd) || 0 },
+      { label: 'Binance DCA (BTC + USDC)', usd: (Number(b.binanceBtcUsd) || 0) + (Number(b.binanceUsdc) || 0) },
+      { label: 'Binance Bot Spot (4H)', usd: Number(b.pocketUsd) || 0 },
       { label: 'Crypto.com', usd: Number(b.cryptoComUsd) || 0 }
     ];
 
@@ -1099,30 +1020,15 @@
     });
   }
 
-  function applyStaticAppLinks() {
-    const binanceLink = document.getElementById('linkBinanceGuide');
-    const pocketLink = document.getElementById('linkPocketHeader');
-    if (binanceLink) {
-      const b = getAppLinkAttrs('binance');
-      binanceLink.href = b.href;
-    }
-    if (pocketLink) {
-      const p = getAppLinkAttrs('pocket');
-      pocketLink.href = p.href;
-    }
-  }
-
   // ---- Init ----
   function initRender() {
     const verEl = document.getElementById('appVersionBadge');
     if (verEl) verEl.textContent = `v${APP_VERSION}`;
-    applyStaticAppLinks();
     renderHero();
     renderWeeklyChecks();
     renderGlobal66Monthly();
     renderBinanceAdvice();
-    updateTradeRuleInputs();
-    renderTradeStats();
+    renderBotModePills();
     renderSessionsHistory();
     renderWallets();
     renderTrmAdvice();

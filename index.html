@@ -18,7 +18,7 @@
     <!-- Top Bar -->
     <header class="top-bar">
       <div>
-        <span class="eyebrow">PLAN HÍBRIDO • META $5,000 USD • <span id="appVersionBadge">v1.2.0</span></span>
+        <span class="eyebrow">PLAN HÍBRIDO • META $5,000 USD • <span id="appVersionBadge">v1.3.0</span></span>
         <h1 class="brand-title">Invest 5K</h1>
       </div>
       <div class="top-actions">
@@ -61,19 +61,19 @@
 
           <div class="overflow-box" id="pocketOverflowBox">
             <div class="row-between">
-              <span class="tag-amber">Regla de Desborde Pocket Option</span>
+              <span class="tag-amber">Regla de Desborde Bot Binance</span>
               <label class="switch">
                 <input type="checkbox" id="togglePocketOverflow" />
                 <span class="slider"></span>
               </label>
             </div>
             <p class="muted small mt-6">
-              Si ya tienes saldo o ganaste en Pocket Option esta semana, activa esto para redirigir esos <strong>$5 USD</strong> a otra cajita:
+              Si ya tienes capital suficiente o ganancia en el Bot Binance esta semana, activa esto para redirigir esos <strong>$5 USD</strong> a otra cajita:
             </p>
             <div class="row-gap mt-8 hidden" id="overflowTargetRow">
               <select id="overflowTargetSelect" class="input-field">
                 <option value="global66">Global66 (USD 6% E.A.)</option>
-                <option value="binance">Binance (BTC / USDC)</option>
+                <option value="binance">Binance DCA (BTC / USDC)</option>
                 <option value="nu">Nu Cajitas (COP 9.35% E.A.)</option>
               </select>
             </div>
@@ -133,163 +133,91 @@
             <button type="button" class="btn btn-secondary" id="btnEnableNotif">Probar Aviso Local</button>
           </div>
           <p class="muted tiny mt-8" id="calendarHint">
-            Incluye: Ahorro Global66, compra semanal Binance, revisión Nu y sesión Pocket Option (4:00 AM o 5:00 PM).
+            Incluye: 4 aportes semanales de $5 USD (Global66, Binance DCA, Nu, Bot), revisión Bot 4H (Mié/Dom) y drenaje 75% los viernes.
           </p>
         </div>
       </section>
 
-      <!-- TAB 2: TRADE (Pocket Option — Disciplina 25 min) -->
-      <section id="tab-trade" class="tab-view" aria-label="Sesión controlada Pocket Option">
+      <!-- TAB 2: BOT 4H (Binance Spot v3.1 Trailing Escalera) -->
+      <section id="tab-trade" class="tab-view" aria-label="Bot Binance Spot 4H">
         <div class="card">
           <div class="row-between mb-10">
             <div>
-              <h2>Sesión Pocket Option</h2>
-              <p class="muted small">Bloque enfocado de 25 min • Cero impulso de recuperar</p>
+              <h2>Radar Bot 4H — Tridente Spot</h2>
+              <p class="muted small">ETHUSDT • BNBUSDT • BTCUSDT (EMA 100 + Supertrend)</p>
             </div>
-            <a class="mini-link" id="linkPocketHeader" href="https://pocketoption.com/" target="_blank" rel="noopener">Abrir App</a>
+            <a class="mini-link" id="linkBotBinance" href="https://app.binance.com/" target="_blank" rel="noopener noreferrer">Binance</a>
           </div>
 
-          <!-- Selector de Horario Fijo -->
-          <div class="schedule-pills mb-12">
-            <button type="button" class="pill-choice active" data-slot="04:00">4:00 AM</button>
-            <button type="button" class="pill-choice" data-slot="17:00">5:00 PM</button>
+          <div class="schedule-pills mb-10">
+            <button type="button" class="pill-choice bot-mode-pill active" data-mode="SIMULATION">Simulación</button>
+            <button type="button" class="pill-choice bot-mode-pill" data-mode="TESTNET">Testnet</button>
+          </div>
+          <div class="mb-10">
+            <button type="button" class="pill-choice bot-mode-pill full-width" data-mode="LIVE">Producción (Binance Spot Real)</button>
           </div>
 
-          <!-- Pre-market Checklist -->
-          <div class="premarket-box mb-12">
-            <div class="tile-title mb-6">Checklist Pre-Mercado (EMA 100 + MACD 1M)</div>
-            <label class="check-row small">
-              <input type="checkbox" class="pre-check" />
-              <span>Estoy tranquilo, descansado y sin pendientes urgentes de Videm / Levanna</span>
-            </label>
-            <label class="check-row small">
-              <input type="checkbox" class="pre-check" />
-              <span>Activo con <strong>Payout ≥ 85%</strong> y tendencia clara (no lateral sobre EMA 100)</span>
-            </label>
-            <label class="check-row small">
-              <input type="checkbox" class="pre-check" />
-              <span>Acepto cerrar sin dudar al cumplir Stop Win, Stop Loss o los 25 min (cero sobreoperar)</span>
-            </label>
+          <button type="button" class="btn btn-primary full-width mb-10" id="btnScanBotMarket">
+            Escanear Mercado 4H en Vivo
+          </button>
+
+          <div id="botRadarList" class="checklist">
+            <p class="muted small text-center">Toca "Escanear Mercado 4H en Vivo" para ver EMA 100 y Supertrend actuales.</p>
           </div>
 
-          <!-- Tarjeta de Reglas Rápidas EMA 100 + MACD -->
-          <div class="strategy-grid mb-12">
-            <div class="rule-pill rule-buy">
-              <strong>SOLO COMPRA (CALL 1M)</strong>
-              <span>Precio &gt; EMA 100 + MACD cruza ↑ Señal</span>
-            </div>
-            <div class="rule-pill rule-sell">
-              <strong>SOLO VENTA (PUT 1M)</strong>
-              <span>Precio &lt; EMA 100 + MACD cruza ↓ Señal</span>
-            </div>
+          <div class="advice-box mt-10">
+            <strong>Reglas v3.1 Trailing Escalera (100% Spot):</strong><br/>
+            • <strong>Solo Compras:</strong> Precio &gt; EMA 100 + Supertrend gira a <strong>VERDE</strong>.<br/>
+            • <strong>Toma Parcial 35%:</strong> Asegura ganancia al +2.5 ATR y sube Stop a Break-Even.<br/>
+            • <strong>Stop Escalera:</strong> Sube detrás del precio (3.0 ATR) y nunca retrocede.
           </div>
-          <div class="payout-warn hidden mb-10" id="payoutWarnBanner">
-            Payout menor al 85%: busca otro activo antes de operar (Regla #4).
-          </div>
-          <div class="overconf-warn hidden mb-10" id="overconfBanner">
-            ¡Racha ganadora! Alerta anti-exceso de confianza: respeta tu Stop Win y no sobreoperes.
-          </div>
+        </div>
 
-          <!-- Timer & Session Controls -->
-          <div class="timer-panel" id="timerPanel">
-            <div class="timer-display" id="timerDisplay">25:00</div>
-            <div class="muted small" id="sessionStatusText">Completa el checklist para iniciar sesión</div>
-            <div class="row-gap mt-10">
-              <button type="button" class="btn btn-primary" id="btnStartSession">Iniciar 25 min</button>
-              <button type="button" class="btn btn-secondary" id="btnResetSession">Reiniciar</button>
-            </div>
-          </div>
-
-          <!-- Live Trade Counters -->
-          <div class="session-lock-banner hidden" id="sessionLockBanner">
-            <strong id="lockReasonTitle">SESIÓN CERRADA</strong>
-            <p class="small" id="lockReasonDesc">Cierra Pocket Option ahora. Proteger el capital también es ganar.</p>
-          </div>
-
-          <div class="trade-stats-grid mt-12">
-            <div class="stat-mini">
-              <span class="muted tiny">Operaciones</span>
-              <strong id="statOps">0 / 8</strong>
-            </div>
-            <div class="stat-mini">
-              <span class="muted tiny">Ganadas / Perdidas</span>
-              <strong id="statWL">0W / 0L</strong>
-            </div>
-            <div class="stat-mini">
-              <span class="muted tiny">Winrate</span>
-              <strong id="statWr">0%</strong>
-            </div>
-            <div class="stat-mini">
-              <span class="muted tiny">Resultado Est.</span>
-              <strong id="statPnl">$0.00</strong>
-            </div>
-          </div>
-
-          <div class="grid-2 mt-10">
+        <!-- Registro rápido de operación cerrada del Bot -->
+        <div class="card">
+          <h2 class="mb-8">Registrar Operación Cerrada del Bot</h2>
+          <div class="grid-2">
             <div>
-              <label class="tiny muted" for="tradeStake">Importe por trade (USD)</label>
-              <input id="tradeStake" type="text" inputmode="decimal" class="input-field" value="1" />
+              <label class="tiny muted" for="botLogSymbol">Par</label>
+              <select id="botLogSymbol" class="input-field">
+                <option value="ETHUSDT">ETHUSDT</option>
+                <option value="BNBUSDT">BNBUSDT</option>
+                <option value="BTCUSDT">BTCUSDT</option>
+              </select>
             </div>
             <div>
-              <label class="tiny muted" for="tradePayout">Payout promedio (%)</label>
-              <input id="tradePayout" type="number" min="50" max="98" step="1" class="input-field" value="85" />
+              <label class="tiny muted" for="botLogPnl">Resultado Neto (USD)</label>
+              <input id="botLogPnl" type="text" inputmode="decimal" class="input-field" placeholder="Ej: 12.5 o -4.2" />
             </div>
           </div>
-
-          <div class="grid-2 mt-10">
-            <button type="button" class="btn btn-win" id="btnLogWin" disabled>+ Ganada</button>
-            <button type="button" class="btn btn-loss" id="btnLogLoss" disabled>+ Perdida</button>
+          <div class="mt-8">
+            <label class="tiny muted" for="botLogNote">Nota / Evento</label>
+            <input id="botLogNote" type="text" class="input-field" placeholder="Ej: Toma parcial 35% + Escalera" />
           </div>
-
-          <button type="button" class="btn btn-secondary full-width mt-10" id="btnSaveSession" disabled>
-            Guardar Sesión en Bitácora
+          <button type="button" class="btn btn-secondary full-width mt-10" id="btnSaveBotLog">
+            Guardar en Bitácora del Bot
           </button>
         </div>
 
-        <!-- Reglas configurables & Drenaje -->
+        <!-- Drenaje de Ganancias del Bot (75%) -->
         <div class="card">
-          <h2 class="mb-10">Reglas Oficiales — EMA 100 + MACD (1M)</h2>
-          <div class="grid-3">
-            <div>
-              <label class="tiny muted" for="ruleMaxOps">Máx. Ops</label>
-              <input id="ruleMaxOps" type="number" min="1" max="20" class="input-field" value="8" />
-            </div>
-            <div>
-              <label class="tiny muted" for="ruleStopWin">Stop Win (W)</label>
-              <input id="ruleStopWin" type="number" min="1" max="15" class="input-field" value="5" />
-            </div>
-            <div>
-              <label class="tiny muted" for="ruleStopLoss">Stop Loss (L seg.)</label>
-              <input id="ruleStopLoss" type="number" min="1" max="5" class="input-field" value="2" />
-            </div>
-          </div>
-          <div class="advice-box mt-10">
-            <strong>Filtro estricto:</strong><br/>
-            • <strong>No operar</strong> cruces de MACD en contra de la EMA 100.<br/>
-            • <strong>No operar</strong> activos con payout &lt; 85% (equilibrio matemático: 54.1%).<br/>
-            • <strong>No operar</strong> si el precio zigzaguea pegado a la EMA 100 (mercado lateral).
-          </div>
-        </div>
-
-        <!-- Drenaje Semanal -->
-        <div class="card">
-          <h2 class="mb-8">Drenaje Semanal de Ganancias (75%)</h2>
-          <p class="muted small mb-8">Si cerraste en positivo esta semana en Pocket Option, saca el 75% hacia tus cajitas seguras.</p>
+          <h2 class="mb-8">Drenaje de Ganancias del Bot (75%)</h2>
+          <p class="muted small mb-8">Cuando el bot cierre operaciones en verde, retira el 75% hacia Global66 / Nu / DCA y deja el 25% creciendo en el bot.</p>
           <div class="row-gap">
-            <input id="weeklyProfitInput" type="text" inputmode="decimal" class="input-field" placeholder="Ej: 15.5 o 15,5 USD" />
+            <input id="weeklyProfitInput" type="text" inputmode="decimal" class="input-field" placeholder="Ej: 20.5 o 20,5 USD" />
             <button type="button" class="btn btn-primary" id="btnCalcSkim">Calcular</button>
           </div>
           <div class="advice-box mt-8 hidden" id="skimResultBox"></div>
         </div>
 
-        <!-- Historial de Sesiones -->
+        <!-- Bitácora del Bot -->
         <div class="card">
           <div class="row-between mb-8">
-            <h2>Últimas Sesiones</h2>
+            <h2>Bitácora del Bot</h2>
             <span class="muted small" id="sessionsCountLabel">0 registradas</span>
           </div>
           <div id="sessionsHistoryList" class="history-list">
-            <p class="muted small">Aún no hay sesiones guardadas.</p>
+            <p class="muted small">Aún no hay operaciones registradas.</p>
           </div>
         </div>
       </section>
@@ -372,7 +300,7 @@
               <input id="projAnnualYield" type="number" min="0" max="40" step="1" class="input-field" value="10" />
             </div>
             <div>
-              <label class="tiny muted" for="projExtraMonthly">Extra mensual (Pocket/Ventas USD)</label>
+              <label class="tiny muted" for="projExtraMonthly">Extra mensual (Bot/Ventas USD)</label>
               <input id="projExtraMonthly" type="number" min="0" step="5" class="input-field" value="60" />
             </div>
           </div>
@@ -406,8 +334,8 @@
         <span>Hoy</span>
       </button>
       <button type="button" class="nav-btn" data-tab="trade">
-        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/></svg>
-        <span>Trade</span>
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="4" y="4" width="16" height="16" rx="3"/><path d="M9 9h.01M15 9h.01M8 15h8"/></svg>
+        <span>Bot 4H</span>
       </button>
       <button type="button" class="nav-btn" data-tab="billeteras">
         <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="2" y="5" width="20" height="14" rx="2"/><path d="M16 12h4"/></svg>
