@@ -1,7 +1,7 @@
 (() => {
   'use strict';
 
-  const APP_VERSION = '1.3.0';
+  const APP_VERSION = '1.3.1';
   const STORAGE_KEY = 'invest_5k_state_v1';
   const GOAL_USD = 5000;
 
@@ -88,6 +88,13 @@
     return new Date().toISOString().slice(0, 10);
   }
 
+  function getWeekNumberIndex(date = new Date()) {
+    const d = new Date(Date.UTC(date.getFullYear(), date.getMonth(), date.getDate()));
+    const dayNum = d.getUTCDay() || 7;
+    d.setUTCDate(d.getUTCDate() + 4 - dayNum);
+    return Math.floor(d.getTime() / (7 * 86400000));
+  }
+
   function defaultState() {
     return {
       trm: 4200,
@@ -103,11 +110,18 @@
       },
       weekly: {
         weekKey: getWeekKey(),
+        weekIndex: getWeekNumberIndex(),
         checks: {
           global66: false,
           binance: false,
           nu: false,
           pocket: false
+        },
+        carryOver: {
+          global66: 0,
+          binance: 0,
+          nu: 0,
+          pocket: 0
         },
         pocketOverflow: false,
         overflowTarget: 'global66'
@@ -139,14 +153,27 @@
         weekly: {
           ...base.weekly,
           ...(parsed.weekly || {}),
-          checks: { ...base.weekly.checks, ...((parsed.weekly && parsed.weekly.checks) || {}) }
+          checks: { ...base.weekly.checks, ...((parsed.weekly && parsed.weekly.checks) || {}) },
+          carryOver: { ...base.weekly.carryOver, ...((parsed.weekly && parsed.weekly.carryOver) || {}) }
         },
         projection: { ...base.projection, ...(parsed.projection || {}) }
       };
       const currentWeek = getWeekKey();
+      const currentIdx = getWeekNumberIndex();
       if (merged.weekly.weekKey !== currentWeek) {
+        const prevIdx = Number.isFinite(merged.weekly.weekIndex) ? merged.weekly.weekIndex : (currentIdx - 1);
+        const weeksPassed = Math.max(1, Math.min(12, currentIdx - prevIdx));
+        ['global66', 'binance', 'nu', 'pocket'].forEach((k) => {
+          const missedPrevWeek = merged.weekly.checks[k] ? 0 : 1;
+          const extraMissedWeeks = Math.max(0, weeksPassed - 1);
+          const addedDebt = (missedPrevWeek + extraMissedWeeks) * 5;
+          merged.weekly.carryOver[k] = (Number(merged.weekly.carryOver[k]) || 0) + addedDebt;
+        });
         merged.weekly.weekKey = currentWeek;
+        merged.weekly.weekIndex = currentIdx;
         merged.weekly.checks = { global66: false, binance: false, nu: false, pocket: false };
+      } else if (!Number.isFinite(merged.weekly.weekIndex)) {
+        merged.weekly.weekIndex = currentIdx;
       }
       return merged;
     } catch {
@@ -225,30 +252,42 @@
       nu: 'Nu Cajitas (COP)'
     };
 
+    const due = (k) => 5 + (Number(state.weekly.carryOver[k]) || 0);
+
     const items = [
       {
         key: 'global66',
-        title: 'Global66 — $5 USD',
+        amount: due('global66'),
+        carry: Number(state.weekly.carryOver.global66) || 0,
+        title: `Global66 — $${due('global66')} USD`,
         desc: 'Meter COP y convertir a USD (6% E.A.)',
         walletId: 'global66'
       },
       {
         key: 'binance',
-        title: 'Binance DCA — $5 USD',
+        amount: due('binance'),
+        carry: Number(state.weekly.carryOver.binance) || 0,
+        title: `Binance DCA — $${due('binance')} USD`,
         desc: 'Compra semanal BTC / USDC según rebalanceo',
         walletId: 'binance'
       },
       {
         key: 'nu',
-        title: 'Nu Cajitas — $5 USD (en COP)',
-        desc: `~$${Math.round(5 * state.trm).toLocaleString('es-CO')} COP al escudo 9.35% E.A.`,
+        amount: due('nu'),
+        carry: Number(state.weekly.carryOver.nu) || 0,
+        title: `Nu Cajitas — $${due('nu')} USD (en COP)`,
+        desc: `~$${Math.round(due('nu') * state.trm).toLocaleString('es-CO')} COP al escudo 9.35% E.A.`,
         walletId: 'nu'
       },
       {
         key: 'pocket',
-        title: overflowOn ? `Desborde Bot → ${targetNames[state.weekly.overflowTarget]}` : 'Binance Bot Spot — $5 USD',
+        amount: due('pocket'),
+        carry: Number(state.weekly.carryOver.pocket) || 0,
+        title: overflowOn
+          ? `Desborde Bot → ${targetNames[state.weekly.overflowTarget]} ($${due('pocket')})`
+          : `Binance Bot Spot — $${due('pocket')} USD`,
         desc: overflowOn
-          ? 'Bot ya tiene capital/ganancia: redirige estos $5 a tu cajita elegida'
+          ? 'Bot ya tiene capital/ganancia: redirige este aporte a tu cajita elegida'
           : 'Acumular USDT para el Bot v3.1 (ETH/BNB/BTC 4H)',
         walletId: overflowOn ? state.weekly.overflowTarget : 'pocket'
       }
@@ -256,38 +295,60 @@
 
     container.innerHTML = '';
     let doneCount = 0;
+    let totalPlannedWeek = 0;
 
     items.forEach((item) => {
       const checked = Boolean(state.weekly.checks[item.key]);
       if (checked) doneCount++;
+      totalPlannedWeek += item.amount;
       const link = getAppLinkAttrs(item.walletId);
+
+      const carryBadge = !checked && item.carry > 0
+        ? `<span class="carry-pill">Incluye $${item.carry} acumulado de semanas previas</span>`
+        : '';
 
       const card = document.createElement('div');
       card.className = `check-card${checked ? ' done' : ''}`;
       card.innerHTML = `
-        <label class="check-left">
-          <input type="checkbox" data-check="${item.key}" ${checked ? 'checked' : ''} />
+        <div class="check-left">
           <div>
-            <div class="tile-title">${item.title}</div>
+            <div class="tile-title">${checked ? '✓ ' : ''}${item.title}</div>
             <div class="muted tiny">${item.desc}</div>
+            ${carryBadge}
           </div>
-        </label>
-        <a class="mini-link" href="${link.href}" ${link.targetAttr}>Abrir</a>
+        </div>
+        <div class="check-actions">
+          <button type="button" class="mark-btn${checked ? ' done-btn' : ''}" data-toggle-key="${item.key}">
+            ${checked ? 'Deshacer' : 'Hecho'}
+          </button>
+          <a class="mini-link" href="${link.href}" ${link.targetAttr}>Abrir</a>
+        </div>
       `;
       container.appendChild(card);
     });
 
-    container.querySelectorAll('input[type="checkbox"]').forEach((cb) => {
-      cb.addEventListener('change', (e) => {
-        const key = e.target.dataset.check;
-        state.weekly.checks[key] = e.target.checked;
-        saveState();
-        renderWeeklyChecks();
-        if (e.target.checked) showToast('Aporte semanal marcado');
+    container.querySelectorAll('[data-toggle-key]').forEach((btn) => {
+      btn.addEventListener('click', (e) => {
+        const key = e.currentTarget.dataset.toggleKey;
+        const currentlyDone = Boolean(state.weekly.checks[key]);
+        if (currentlyDone) {
+          const ok = window.confirm('¿Seguro que deseas desmarcar este aporte semanal?');
+          if (!ok) return;
+          state.weekly.checks[key] = false;
+          saveState();
+          renderWeeklyChecks();
+          showToast('Aporte desmarcado');
+        } else {
+          state.weekly.checks[key] = true;
+          state.weekly.carryOver[key] = 0;
+          saveState();
+          renderWeeklyChecks();
+          showToast('Aporte semanal confirmado y protegido');
+        }
       });
     });
 
-    document.getElementById('weekLabel').textContent = `Semana ${state.weekly.weekKey} • $20 USD planificados`;
+    document.getElementById('weekLabel').textContent = `Semana ${state.weekly.weekKey} • $${totalPlannedWeek} USD por cubrir`;
     document.getElementById('weeklyDoneCount').textContent = `${doneCount} / 4`;
 
     const toggle = document.getElementById('togglePocketOverflow');
@@ -336,6 +397,11 @@
     const usdc = Number(state.balances.binanceUsdc) || 0;
     const total = btc + usdc;
     const box = document.getElementById('binanceAdviceBox');
+
+    if (btcTarget === 100) {
+      box.innerHTML = `Modo <strong>100% BTC</strong> activo: destina todo tu aporte semanal de Binance DCA a comprar <strong>Bitcoin (BTC)</strong>. Solo pasarás a USDC cuando tomes ganancias parciales en ciclo alcista.`;
+      return;
+    }
 
     if (total <= 0) {
       const buyBtc = (5 * btcTarget / 100).toFixed(2);
