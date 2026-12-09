@@ -618,6 +618,31 @@ p {
   font-size: 15px;
 }
 
+.chart-controls {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+
+.mini-ctrl {
+  background: var(--surface-2);
+  border: 1px solid var(--border);
+  color: var(--muted);
+  border-radius: 8px;
+  padding: 5px 9px;
+  font-size: 11.5px;
+  font-weight: 700;
+  cursor: pointer;
+}
+
+.mini-ctrl.active {
+  background: var(--blue-dim);
+  border-color: var(--blue);
+  color: #bfdbfe;
+}
+
 .chart-wrap {
   width: 100%;
   height: 240px;

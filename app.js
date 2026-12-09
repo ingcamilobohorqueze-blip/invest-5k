@@ -1,7 +1,7 @@
 (() => {
   'use strict';
 
-  const APP_VERSION = '1.3.1';
+  const APP_VERSION = '1.3.2';
   const STORAGE_KEY = 'invest_5k_state_v1';
   const GOAL_USD = 5000;
 
@@ -35,11 +35,11 @@
     },
     {
       id: 'pocket',
-      name: 'Binance Bot Spot (4H)',
-      subtitle: 'Capital USDT/Posiciones Bot v3.1 (ETH/BNB/BTC)',
+      name: 'Binance Bot Futures 1x (USDT)',
+      subtitle: 'Semillero/Músculo Bot v4.0 (Meta Etapa 1: $60 USDT)',
       currency: 'USD',
       url: 'https://app.binance.com/',
-      fields: [{ key: 'pocketUsd', label: 'Saldo Bot (USD)' }]
+      fields: [{ key: 'pocketUsd', label: 'Saldo USDT del Bot' }]
     },
     {
       id: 'cryptocom',
@@ -285,10 +285,10 @@
         carry: Number(state.weekly.carryOver.pocket) || 0,
         title: overflowOn
           ? `Desborde Bot → ${targetNames[state.weekly.overflowTarget]} ($${due('pocket')})`
-          : `Binance Bot Spot — $${due('pocket')} USD`,
+          : `Binance Bot Futures 1x — $${due('pocket')} USD`,
         desc: overflowOn
           ? 'Bot ya tiene capital/ganancia: redirige este aporte a tu cajita elegida'
-          : 'Acumular USDT para el Bot v3.1 (ETH/BNB/BTC 4H)',
+          : 'Acumular USDT para el Bot v4.0 (ETH/BTC/BNB 4H)',
         walletId: overflowOn ? state.weekly.overflowTarget : 'pocket'
       }
     ];
@@ -732,6 +732,23 @@
         </div>
       `).join('');
 
+      const seedBarHtml = w.id === 'pocket'
+        ? (() => {
+            const pctSeed = Math.min(100, (usdEquiv / 60) * 100);
+            const seedMsg = usdEquiv >= 60
+              ? '¡Etapa 1 lista ($60+ USDT)!'
+              : `Semillero Etapa 1: ${formatUsd(usdEquiv)} / $60.00 (${pctSeed.toFixed(0)}%)`;
+            return `
+              <div class="mt-8">
+                <div class="tiny muted">${seedMsg}</div>
+                <div class="progress-track" style="margin-top:4px;height:6px;">
+                  <div class="progress-fill" style="width:${pctSeed.toFixed(1)}%"></div>
+                </div>
+              </div>
+            `;
+          })()
+        : '';
+
       const link = getAppLinkAttrs(w.id);
       const card = document.createElement('div');
       card.className = 'wallet-card';
@@ -749,6 +766,7 @@
         <div class="${w.fields.length > 1 ? 'grid-2' : ''}">
           ${fieldsHtml}
         </div>
+        ${seedBarHtml}
       `;
       container.appendChild(card);
     });
@@ -852,7 +870,61 @@
     showToast(`Saldos guardados (${formatUsd(total)}) y registrados en la gráfica`);
   });
 
-  // ---- TAB 4: PROGRESO Y GRÁFICA ----
+  // ---- TAB 4: PROGRESO Y GRÁFICA (CON ZOOM + FECHAS LIMPIAS) ----
+  const chartView = {
+    mode: 'proj', // 'proj' | 'real'
+    zoomIdx: 1,   // index in [0.5, 1, 1.5, 2, 3]
+    zoomSteps: [0.5, 1, 1.5, 2, 3]
+  };
+
+  function formatShortDay(isoDate) {
+    const parts = String(isoDate || '').split('-');
+    if (parts.length !== 3) return isoDate || '';
+    const d = new Date(Number(parts[0]), Number(parts[1]) - 1, Number(parts[2]));
+    return d.toLocaleDateString('es-CO', { day: 'numeric', month: 'short' }).replace('.', '');
+  }
+
+  function formatShortMonth(monthsFromNow) {
+    const d = new Date();
+    d.setMonth(d.getMonth() + monthsFromNow);
+    return d.toLocaleDateString('es-CO', { month: 'short', year: '2-digit' }).replace('.', '');
+  }
+
+  function updateChartControlsUi() {
+    const btnProj = document.getElementById('btnChartModeProj');
+    const btnReal = document.getElementById('btnChartModeReal');
+    const zoomLbl = document.getElementById('zoomLevelLabel');
+    if (btnProj) btnProj.classList.toggle('active', chartView.mode === 'proj');
+    if (btnReal) btnReal.classList.toggle('active', chartView.mode === 'real');
+    if (zoomLbl) zoomLbl.textContent = `${Math.round(chartView.zoomSteps[chartView.zoomIdx] * 100)}%`;
+  }
+
+  document.getElementById('btnChartModeProj').addEventListener('click', () => {
+    chartView.mode = 'proj';
+    chartView.zoomIdx = 1;
+    renderProgressView();
+  });
+
+  document.getElementById('btnChartModeReal').addEventListener('click', () => {
+    chartView.mode = 'real';
+    chartView.zoomIdx = 1;
+    renderProgressView();
+  });
+
+  document.getElementById('btnZoomIn').addEventListener('click', () => {
+    if (chartView.zoomIdx < chartView.zoomSteps.length - 1) {
+      chartView.zoomIdx++;
+      renderProgressView();
+    }
+  });
+
+  document.getElementById('btnZoomOut').addEventListener('click', () => {
+    if (chartView.zoomIdx > 0) {
+      chartView.zoomIdx--;
+      renderProgressView();
+    }
+  });
+
   function computeMonthlyPace() {
     const plannedMonthly = 86.6 + (Number(state.projection.extraMonthly) || 0);
     if (state.history.length < 2) {
@@ -904,6 +976,7 @@
     document.getElementById('metricYieldLabel').textContent = `${state.projection.annualYield}%`;
     document.getElementById('etaBadge').textContent = `ETA: ${etaLabel}`;
 
+    updateChartControlsUi();
     drawGoalChart(projPoints, monthsToGoal || 36);
     renderAllocationBars(currentTotal);
   }
@@ -921,46 +994,122 @@
     ctx.scale(dpr, dpr);
     ctx.clearRect(0, 0, width, height);
 
-    const pad = { top: 20, right: 16, bottom: 28, left: 46 };
+    const pad = { top: 18, right: 16, bottom: 28, left: 48 };
     const chartW = width - pad.left - pad.right;
     const chartH = height - pad.top - pad.bottom;
+    const zoom = chartView.zoomSteps[chartView.zoomIdx];
 
-    const maxVal = Math.max(GOAL_USD * 1.1, ...projPoints.map((p) => p.value));
-    const histCount = Math.max(1, state.history.length - 1);
-    const totalSteps = Math.max(12, histCount + horizonMonths);
+    // Modo SOLO REAL (muestra fechas exactas por dia, sin superposicion)
+    if (chartView.mode === 'real') {
+      const fullHist = state.history.length ? state.history : [{ date: todayIso(), totalUsd: getTotalUsd() }];
+      const visibleCount = Math.max(2, Math.round(fullHist.length / zoom));
+      const hist = fullHist.slice(-visibleCount);
+      const maxReal = Math.max(100, ...hist.map((p) => p.totalUsd)) * 1.25;
+      const steps = Math.max(1, hist.length - 1);
+
+      const xOf = (i) => pad.left + (hist.length === 1 ? chartW / 2 : (i / steps) * chartW);
+      const yOf = (val) => pad.top + chartH - (val / maxReal) * chartH;
+
+      ctx.strokeStyle = '#1e293b';
+      ctx.lineWidth = 1;
+      ctx.font = '10px system-ui, sans-serif';
+      ctx.fillStyle = '#94a3b8';
+
+      for (let t = 0; t <= 4; t++) {
+        const v = (maxReal / 4) * t;
+        const y = yOf(v);
+        ctx.beginPath();
+        ctx.moveTo(pad.left, y);
+        ctx.lineTo(width - pad.right, y);
+        ctx.stroke();
+        ctx.fillText(`$${Math.round(v)}`, 4, y + 3);
+      }
+
+      // Curva real
+      ctx.strokeStyle = '#10b981';
+      ctx.lineWidth = 2.8;
+      ctx.beginPath();
+      hist.forEach((pt, i) => {
+        const x = xOf(i);
+        const y = yOf(pt.totalUsd);
+        if (i === 0) ctx.moveTo(x, y);
+        else ctx.lineTo(x, y);
+      });
+      ctx.stroke();
+
+      ctx.fillStyle = '#10b981';
+      hist.forEach((pt, i) => {
+        ctx.beginPath();
+        ctx.arc(xOf(i), yOf(pt.totalUsd), 4, 0, Math.PI * 2);
+        ctx.fill();
+      });
+
+      // Etiquetas de fechas en eje X con distancia minima anti-solapamiento
+      ctx.fillStyle = '#94a3b8';
+      ctx.textAlign = 'center';
+      let lastLabelX = -999;
+      hist.forEach((pt, i) => {
+        const x = xOf(i);
+        const isLast = i === hist.length - 1;
+        if (x - lastLabelX >= 56 || (isLast && x - lastLabelX >= 42)) {
+          ctx.fillText(formatShortDay(pt.date), Math.min(width - 26, Math.max(pad.left + 16, x)), height - 8);
+          lastLabelX = x;
+        }
+      });
+      ctx.textAlign = 'left';
+      return;
+    }
+
+    // Modo CON PROYECCION (Zoom controla cuantos meses hacia adelante se visualizan)
+    const visibleMonths = Math.max(4, Math.min(72, Math.round(horizonMonths / zoom)));
+    const visibleProj = projPoints.filter((p) => p.monthOffset <= visibleMonths);
+    const maxVal = Math.max(
+      zoom >= 1.5 ? Math.max(...visibleProj.map((p) => p.value)) * 1.15 : GOAL_USD * 1.1,
+      200
+    );
+
+    const histCount = Math.min(6, Math.max(0, state.history.length - 1));
+    const totalSteps = Math.max(4, histCount + visibleMonths);
 
     const xOf = (step) => pad.left + (step / totalSteps) * chartW;
-    const yOf = (val) => pad.top + chartH - (val / maxVal) * chartH;
+    const yOf = (val) => pad.top + chartH - (Math.min(maxVal, val) / maxVal) * chartH;
 
     ctx.strokeStyle = '#1e293b';
     ctx.lineWidth = 1;
     ctx.font = '10px system-ui, sans-serif';
     ctx.fillStyle = '#94a3b8';
 
-    [0, 1250, 2500, 3750, 5000].forEach((v) => {
+    for (let t = 0; t <= 4; t++) {
+      const v = (maxVal / 4) * t;
       const y = yOf(v);
       ctx.beginPath();
       ctx.moveTo(pad.left, y);
       ctx.lineTo(width - pad.right, y);
       ctx.stroke();
-      ctx.fillText(`$${v >= 1000 ? (v / 1000).toFixed(1) + 'k' : v}`, 4, y + 3);
-    });
+      const label = v >= 1000 ? `$${(v / 1000).toFixed(1)}k` : `$${Math.round(v)}`;
+      ctx.fillText(label, 4, y + 3);
+    }
 
-    const yGoal = yOf(GOAL_USD);
-    ctx.save();
-    ctx.strokeStyle = '#f59e0b';
-    ctx.setLineDash([6, 4]);
-    ctx.lineWidth = 1.8;
-    ctx.beginPath();
-    ctx.moveTo(pad.left, yGoal);
-    ctx.lineTo(width - pad.right, yGoal);
-    ctx.stroke();
-    ctx.restore();
+    // Linea de Meta ($5,000) si cabe en el zoom actual
+    if (GOAL_USD <= maxVal) {
+      const yGoal = yOf(GOAL_USD);
+      ctx.save();
+      ctx.strokeStyle = '#f59e0b';
+      ctx.setLineDash([6, 4]);
+      ctx.lineWidth = 1.8;
+      ctx.beginPath();
+      ctx.moveTo(pad.left, yGoal);
+      ctx.lineTo(width - pad.right, yGoal);
+      ctx.stroke();
+      ctx.restore();
+    }
 
+    // Historia real reciente
+    const recentHist = state.history.slice(-(histCount + 1));
     ctx.strokeStyle = '#10b981';
     ctx.lineWidth = 2.8;
     ctx.beginPath();
-    state.history.forEach((pt, idx) => {
+    recentHist.forEach((pt, idx) => {
       const x = xOf(idx);
       const y = yOf(pt.totalUsd);
       if (idx === 0) ctx.moveTo(x, y);
@@ -969,19 +1118,20 @@
     ctx.stroke();
 
     ctx.fillStyle = '#10b981';
-    state.history.forEach((pt, idx) => {
+    recentHist.forEach((pt, idx) => {
       ctx.beginPath();
       ctx.arc(xOf(idx), yOf(pt.totalUsd), 3.5, 0, Math.PI * 2);
       ctx.fill();
     });
 
-    const startStep = state.history.length - 1;
+    // Curva de proyeccion
+    const startStep = recentHist.length - 1;
     ctx.save();
     ctx.strokeStyle = '#3b82f6';
     ctx.setLineDash([5, 4]);
     ctx.lineWidth = 2.4;
     ctx.beginPath();
-    projPoints.forEach((pt, idx) => {
+    visibleProj.forEach((pt, idx) => {
       const x = xOf(startStep + pt.monthOffset);
       const y = yOf(pt.value);
       if (idx === 0) ctx.moveTo(x, y);
@@ -990,9 +1140,24 @@
     ctx.stroke();
     ctx.restore();
 
+    // Etiquetas eje X anti-solapamiento (fecha actual + hitos intermedios + fecha final)
     ctx.fillStyle = '#94a3b8';
-    ctx.fillText('Hoy', xOf(startStep) - 8, height - 8);
-    ctx.fillText(`+${horizonMonths}m`, width - pad.right - 26, height - 8);
+    ctx.textAlign = 'center';
+    const ticks = [
+      { step: startStep, text: formatShortDay(todayIso()) },
+      { step: startStep + Math.round(visibleMonths / 3), text: formatShortMonth(Math.round(visibleMonths / 3)) },
+      { step: startStep + Math.round((visibleMonths * 2) / 3), text: formatShortMonth(Math.round((visibleMonths * 2) / 3)) },
+      { step: startStep + visibleMonths, text: formatShortMonth(visibleMonths) }
+    ];
+    let lastX = -999;
+    ticks.forEach((tk) => {
+      const x = Math.min(width - 26, Math.max(pad.left + 16, xOf(tk.step)));
+      if (x - lastX >= 58) {
+        ctx.fillText(tk.text, x, height - 8);
+        lastX = x;
+      }
+    });
+    ctx.textAlign = 'left';
   }
 
   function renderAllocationBars(totalUsd) {
@@ -1001,7 +1166,7 @@
       { label: 'Global66 (USD)', usd: Number(b.global66Usd) || 0 },
       { label: 'Nu Cajitas (COP→USD)', usd: (Number(b.nuCop) || 0) / (Number(state.trm) || 4200) },
       { label: 'Binance DCA (BTC + USDC)', usd: (Number(b.binanceBtcUsd) || 0) + (Number(b.binanceUsdc) || 0) },
-      { label: 'Binance Bot Spot (4H)', usd: Number(b.pocketUsd) || 0 },
+      { label: 'Binance Bot Futures 1x (USDT)', usd: Number(b.pocketUsd) || 0 },
       { label: 'Crypto.com', usd: Number(b.cryptoComUsd) || 0 }
     ];
 

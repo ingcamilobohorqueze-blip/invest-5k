@@ -18,7 +18,7 @@
     <!-- Top Bar -->
     <header class="top-bar">
       <div>
-        <span class="eyebrow">PLAN HÍBRIDO • META $5,000 USD • <span id="appVersionBadge">v1.3.1</span></span>
+        <span class="eyebrow">PLAN HÍBRIDO • META $5,000 USD • <span id="appVersionBadge">v1.3.2</span></span>
         <h1 class="brand-title">Invest 5K</h1>
       </div>
       <div class="top-actions">
@@ -143,10 +143,10 @@
         <div class="card">
           <div class="row-between mb-10">
             <div>
-              <h2>Radar Bot 4H — Tridente Spot</h2>
-              <p class="muted small">ETHUSDT • BNBUSDT • BTCUSDT (EMA 100 + Supertrend)</p>
+              <h2>Radar Bot 4H — Futures 1x</h2>
+              <p class="muted small">ETHUSDT • BTCUSDT • BNBUSDT (Long + Short 1x)</p>
             </div>
-            <a class="mini-link" id="linkBotBinance" href="https://app.binance.com/" target="_blank" rel="noopener noreferrer">Binance</a>
+            <a class="mini-link" id="linkBotBinance" href="https://demo.binance.com/en/futures/ETHUSDT" target="_blank" rel="noopener noreferrer">Demo Futures</a>
           </div>
 
           <div class="schedule-pills mb-10">
@@ -166,10 +166,10 @@
           </div>
 
           <div class="advice-box mt-10">
-            <strong>Reglas v3.1 Trailing Escalera (100% Spot):</strong><br/>
-            • <strong>Solo Compras:</strong> Precio &gt; EMA 100 + Supertrend gira a <strong>VERDE</strong>.<br/>
-            • <strong>Toma Parcial 35%:</strong> Asegura ganancia al +2.5 ATR y sube Stop a Break-Even.<br/>
-            • <strong>Stop Escalera:</strong> Sube detrás del precio (3.0 ATR) y nunca retrocede.
+            <strong>Reglas v4.0 Trailing Escalera (Futures 1x Isolated):</strong><br/>
+            • <strong>LONG:</strong> Precio &gt; EMA 100 + Supertrend gira a <strong>VERDE</strong>.<br/>
+            • <strong>SHORT:</strong> Precio &lt; EMA 100 + Supertrend gira a <strong>ROJO</strong>.<br/>
+            • <strong>Toma Parcial 35% + Stop Escalera:</strong> Asegura 35% al 2.5 ATR, mueve SL a Break-Even y persigue el precio sin retroceder.
           </div>
         </div>
 
@@ -263,6 +263,18 @@
               <p class="muted small">Progreso real vs. proyección al ritmo actual</p>
             </div>
             <span class="badge badge-blue" id="etaBadge">Calculando...</span>
+          </div>
+
+          <div class="chart-controls mb-8">
+            <div class="row-gap">
+              <button type="button" class="mini-ctrl active" id="btnChartModeProj">Con Proyección</button>
+              <button type="button" class="mini-ctrl" id="btnChartModeReal">Solo Real (Días)</button>
+            </div>
+            <div class="row-gap">
+              <button type="button" class="mini-ctrl" id="btnZoomOut" aria-label="Alejar gráfica">−</button>
+              <span class="tiny muted" id="zoomLevelLabel">100%</span>
+              <button type="button" class="mini-ctrl" id="btnZoomIn" aria-label="Acercar gráfica">+</button>
+            </div>
           </div>
 
           <div class="chart-wrap">
